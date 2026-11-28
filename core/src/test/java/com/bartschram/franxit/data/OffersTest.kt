@@ -126,4 +126,14 @@ class OffersTest {
         assertEquals("Bol.com", Offers.cheapest(offers)?.seller)
         assertEquals("Bol.com", offers.sortedWith(Offers.order { it.price }).first().seller)
     }
+
+    @Test
+    fun atTheSamePriceBolComComesFirst() {
+        // Franxit's partner shop on top at the same price, whatever its name; a cent cheaper elsewhere still wins.
+        val same = listOf(ShopOffer("Amazon.com.be", 64.99), ShopOffer("Alternate.be", 64.99), ShopOffer("bol.com", 64.99))
+        assertEquals("bol.com", Offers.cheapest(same)?.seller)
+        assertEquals(listOf("bol.com", "Alternate.be", "Amazon.com.be"), same.sortedWith(Offers.order { it.price }).map { it.seller })
+        val cheaper = same + ShopOffer("Coolblue.be", 64.98)
+        assertEquals("Coolblue.be", Offers.cheapest(cheaper)?.seller)
+    }
 }

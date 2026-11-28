@@ -15,11 +15,14 @@ object Offers {
             ?: offers.minWithOrNull(order(price))
 
     /**
-     * Shops by [price], and at the same price by name: the Buy button names the shop at the top of the list
-     * (it said Vandenborre.be with Bol.com, Coolblue.be and Vandenborre.be all at € 99,00, and Bol.com first).
+     * Shops by [price]; at the same price bol.com first (Franxit is its partner, see Affiliate), then by name. The
+     * Buy button names the shop at the top of the list (it said Vandenborre.be with Bol.com, Coolblue.be and
+     * Vandenborre.be all at € 99,00, and Bol.com first).
      */
     fun order(price: (ShopOffer) -> Double): Comparator<ShopOffer> =
-        compareBy<ShopOffer>(price).thenBy { Shops.name(it.seller).lowercase() }
+        compareBy<ShopOffer> { Math.round(price(it) * 100) }
+            .thenBy { !Shops.name(it.seller).equals("Bol.com", ignoreCase = true) }
+            .thenBy { Shops.name(it.seller).lowercase() }
 
     /**
      * The shops to show: every shop vergelijk.be (or the page you added) gives stays, and the [extra] sources
