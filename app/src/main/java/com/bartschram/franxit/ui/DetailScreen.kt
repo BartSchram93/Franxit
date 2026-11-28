@@ -150,7 +150,14 @@ fun DetailScreen(
     var settingTarget by rememberSaveable { mutableStateOf(false) }
     var openingShop by remember { mutableStateOf(false) }
     var span by rememberSaveable { mutableStateOf(Span.M1) }
-    val uri = LocalUriHandler.current
+    // A shop's page opened with Franxit's affiliate codes (bol.com's partner programme).
+    val uri = LocalUriHandler.current.let { handler ->
+        androidx.compose.runtime.remember(handler) {
+            object : androidx.compose.ui.platform.UriHandler {
+                override fun openUri(uri: String) = handler.openUri(com.bartschram.franxit.data.Affiliate.tag(uri))
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     val host = runCatching { URI(product.url).host.removePrefix("www.") }.getOrDefault("")
     // Several shops to choose from: vergelijk.be, a Google Shopping search, or a shop's own page with
@@ -601,7 +608,14 @@ private fun ShopsToday(
     val offers = if (found == null) all else all.filter { TrustedShops.key(it.seller).let { k -> k in found || confirmed?.containsKey(k) == true } }
     // Also one shop: its row says where the price comes from, and holding it down why (Fnac alone at € 2.004,95).
     if (offers.isEmpty()) return
-    val uri = LocalUriHandler.current
+    // A shop's page opened with Franxit's affiliate codes (bol.com's partner programme).
+    val uri = LocalUriHandler.current.let { handler ->
+        androidx.compose.runtime.remember(handler) {
+            object : androidx.compose.ui.platform.UriHandler {
+                override fun openUri(uri: String) = handler.openUri(com.bartschram.franxit.data.Affiliate.tag(uri))
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     var opening by remember { mutableStateOf<String?>(null) }
     var showAll by rememberSaveable { mutableStateOf(false) }
