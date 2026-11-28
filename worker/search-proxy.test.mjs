@@ -126,4 +126,10 @@ r = await post({ query: "TCL nxtpaper 14" });
 j = await r.json();
 assert.equal(j.products[0].retailer, "mediamarkt.be");
 assert.equal(j.products.length, 3);
+// Several apps asking the same at once (users coming back to the same product): one request to the service.
+calls.length = 0;
+const same = await Promise.all([1, 2, 3].map(() => gs("/search?q=sony wh-1000xm5 samen", false)));
+assert.ok(same.every((x) => x.status === 200));
+assert.equal((await Promise.all(same.map((x) => x.json()))).filter((x) => x.shopping_results[0].source === "Krëfel").length, 3);
+assert.equal(calls.filter((c) => c.url.includes("litescrape")).length, 1);
 console.log("worker tests ok");

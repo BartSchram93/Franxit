@@ -179,6 +179,8 @@ class Repository private constructor(context: Context) {
     /** Whether a product is still tracked (a nightly check of a deleted one stops). */
     suspend fun exists(id: Long): Boolean = withContext(Dispatchers.IO) { db.products().any { it.id == id } }
 
+    suspend fun product(id: Long): Product? = withContext(Dispatchers.IO) { db.products().firstOrNull { it.id == id } }
+
     /** Every product's own nightly check, on app start (see Scheduler). */
     fun scheduleChecks() {
         Thread { runCatching { Scheduler.ensureScheduled(appContext, db.products().map { it.id }) } }.start()
@@ -1076,7 +1078,12 @@ class Repository private constructor(context: Context) {
      */
     suspend fun checkMissed(): CheckSummary {
         val today = LocalDate.now()
-        return checkAll { product -> product.latest?.day != today || product.lastError != null }
+        val now = java.time.Instant.now()
+        // Not when it was checked a moment ago (the night's check, or another opening): a recent price is kept.
+        return checkAll { product ->
+            (product.latest?.day != today || product.lastError != null) &&
+                UpdatePolicy.shouldCheck(UpdatePolicy.Trigger.RETURN, UpdatePolicy.Frequency.DAILY, product.lastChecked?.let(java.time.Instant::ofEpochMilli), product.lastError != null, now)
+        }
     }
 
     suspend fun checkAll(only: (Product) -> Boolean = { true }): CheckSummary = withContext(Dispatchers.IO) {

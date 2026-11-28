@@ -462,6 +462,9 @@ async function suggest(url, request, env, ctx) {
   return response;
 }
 
+/** Requests to the search services under way, by what they ask: one answer for all who ask the same at once. */
+const INFLIGHT = new Map();
+
 export default {
   async fetch(request, env, ctx) {
     if (env.APP_TOKEN && request.headers.get("X-Franxit-Token") !== env.APP_TOKEN) {
@@ -505,43 +508,55 @@ export default {
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
     if (!(await countToday(env, ctx, ip, MAX_FRESH_PER_IP))) return new Response("Too many searches today", { status: 429 });
 
-    const token = url.searchParams.get("page_token") || "";
-    let body;
-    // SerpApi for a product just added (the app asks for speed); LiteScrape for the nightly checks, where the wait
-    // bothers no one and searches cost less. A SerpApi product's shops only SerpApi has.
+    // The same request from several apps at once (users coming back to the same product): asked of the service once,
+    // the others wait for that answer (within this Worker's instance; later ones find it in the cache).
     const fast = request.headers.get("X-Franxit-Speed") === "fast";
-    if ((url.pathname === "/search" && fast) || token.startsWith(SERP_TOKEN)) {
-      let t = null;
-      if (url.pathname === "/stores") { try { t = unb64(token.slice(SERP_TOKEN.length)); } catch { return bad(); } }
-      if (t && (typeof t.t !== "string" || t.t.length < 10)) return bad();
-      const params = t
-        ? new URLSearchParams({ engine: "google_immersive_product", page_token: t.t, gl: "be", hl: "nl", more_stores: "true" })
-        : new URLSearchParams({ engine: "google_shopping", q: upstream.get("q"), gl: "be", hl: "nl", google_domain: "google.be" });
-      const data = await serpApi(params, env);
-      if (data) body = JSON.stringify(t ? serpStores(data, String(t.q || "")) : serpSearch(data, upstream.get("q")));
-      // A SerpApi product's shops: only SerpApi has them.
-      else if (t) return new Response("Search service error", { status: serpKeys(env).length ? 502 : 500 });
+    const key = `${cacheKey.url}|${fast}`;
+    let pending = INFLIGHT.get(key);
+    if (!pending) {
+      pending = fresh().finally(() => INFLIGHT.delete(key));
+      INFLIGHT.set(key, pending);
     }
-    if (!body) {
-      if (!env.LITESCRAPE_KEY) return new Response(serpKeys(env).length ? "Search service error" : "Not configured", { status: serpKeys(env).length ? 502 : 500 });
-      const target = liteRequest(url.pathname, { q: upstream.get("q"), token });
-      if (!target) return bad();
-      const answer = await fetch(target, { headers: { Authorization: `Bearer ${env.LITESCRAPE_KEY}` } });
-      if (!answer.ok) return new Response("Search service error", { status: liteStatus(answer.status) });
-      let data;
-      try { data = await answer.json(); } catch { return new Response("Search service error", { status: 502 }); }
-      // The search words of a shops request are in its token.
-      let storesQuery = "";
-      if (url.pathname === "/stores") { try { storesQuery = unb64(token).q; } catch { /* no words: no filter */ } }
-      body = JSON.stringify(url.pathname === "/search" ? liteSearch(data, upstream.get("q")) : liteStores(data, storesQuery));
+    return (await pending).clone();
+
+    async function fresh() {
+      const token = url.searchParams.get("page_token") || "";
+      let body;
+      // SerpApi for a product just added (the app asks for speed); LiteScrape for the nightly checks, where the wait
+      // bothers no one and searches cost less. A SerpApi product's shops only SerpApi has.
+      if ((url.pathname === "/search" && fast) || token.startsWith(SERP_TOKEN)) {
+        let t = null;
+        if (url.pathname === "/stores") { try { t = unb64(token.slice(SERP_TOKEN.length)); } catch { return bad(); } }
+        if (t && (typeof t.t !== "string" || t.t.length < 10)) return bad();
+        const params = t
+          ? new URLSearchParams({ engine: "google_immersive_product", page_token: t.t, gl: "be", hl: "nl", more_stores: "true" })
+          : new URLSearchParams({ engine: "google_shopping", q: upstream.get("q"), gl: "be", hl: "nl", google_domain: "google.be" });
+        const data = await serpApi(params, env);
+        if (data) body = JSON.stringify(t ? serpStores(data, String(t.q || "")) : serpSearch(data, upstream.get("q")));
+        // A SerpApi product's shops: only SerpApi has them.
+        else if (t) return new Response("Search service error", { status: serpKeys(env).length ? 502 : 500 });
+      }
+      if (!body) {
+        if (!env.LITESCRAPE_KEY) return new Response(serpKeys(env).length ? "Search service error" : "Not configured", { status: serpKeys(env).length ? 502 : 500 });
+        const target = liteRequest(url.pathname, { q: upstream.get("q"), token });
+        if (!target) return bad();
+        const answer = await fetch(target, { headers: { Authorization: `Bearer ${env.LITESCRAPE_KEY}` } });
+        if (!answer.ok) return new Response("Search service error", { status: liteStatus(answer.status) });
+        let data;
+        try { data = await answer.json(); } catch { return new Response("Search service error", { status: 502 }); }
+        // The search words of a shops request are in its token.
+        let storesQuery = "";
+        if (url.pathname === "/stores") { try { storesQuery = unb64(token).q; } catch { /* no words: no filter */ } }
+        body = JSON.stringify(url.pathname === "/search" ? liteSearch(data, upstream.get("q")) : liteStores(data, storesQuery));
+      }
+      const status = 200;
+      const response = new Response(body, {
+        status,
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${DAY}` },
+      });
+      // Only good answers are kept; an error (no searches left, a wrong key) is asked again next time.
+      if (status === 200) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      return response;
     }
-    const status = 200;
-    const response = new Response(body, {
-      status,
-      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${DAY}` },
-    });
-    // Only good answers are kept; an error (no searches left, a wrong key) is asked again next time.
-    if (status === 200) ctx.waitUntil(cache.put(cacheKey, response.clone()));
-    return response;
   },
 };

@@ -139,10 +139,16 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
     var notificationsOn by remember { mutableStateOf(notificationsAllowed()) }
     // Checked again whenever the app comes back, e.g. from Android's notification settings.
     // The activity itself; the old LocalLifecycleOwner from compose-ui is deprecated.
+    var returned by remember { mutableStateOf(0) }
     val lifecycle = (context as LifecycleOwner).lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) notificationsOn = notificationsAllowed()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsOn = notificationsAllowed()
+                // You use the app (opened, or back to it, from a price alert too): the scheduled checks go by it. Back
+                // after a month or more, when they were spaced or paused: what went stale is refreshed now.
+                if (com.bartschram.franxit.data.Activity.markActive(context) != com.bartschram.franxit.data.UpdatePolicy.Frequency.DAILY) returned++
+            }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -213,6 +219,17 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
             }
         }
         if (Build.VERSION.SDK_INT >= 33 && !notificationsOn) requestNotifications()
+    }
+    LaunchedEffect(returned) {
+        if (returned == 0) return@LaunchedEffect
+        scope.launch {
+            refreshing = true
+            try {
+                repo.checkMissed()
+            } finally {
+                refreshing = false
+            }
+        }
     }
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(sharedUrl.value) {
