@@ -443,23 +443,56 @@ async function suggest(url, request, env, ctx) {
   if (hit) return hit;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (!(await countToday(env, ctx, `suggest/${ip}`, MAX_SUGGEST_PER_IP))) return new Response("Too many searches today", { status: 429 });
-  const params = new URLSearchParams({ client: "firefox", hl: "nl", gl: "be", q });
-  let words = [];
-  try {
-    const answer = await fetch(`https://suggestqueries.google.com/complete/search?${params}`);
-    if (!answer.ok) return new Response("Suggestion service error", { status: 502 });
-    const data = JSON.parse(new TextDecoder("utf-8").decode(await answer.arrayBuffer()));
-    words = (Array.isArray(data) && Array.isArray(data[1]) ? data[1] : [])
-      .filter((w) => typeof w === "string" && w.trim()).map((w) => w.trim()).slice(0, 8);
-  } catch {
+  // Google's suggestions; when Google doesn't answer (it turns away a Worker's requests now and then, for a while),
+  // DuckDuckGo's. Suggestions went missing for a few hours with Google alone.
+  let words = await googleSuggestions(q);
+  if (!words || !words.length) {
+    const other = await duckDuckGoSuggestions(q);
+    if (other && other.length) words = other;
+  }
+  if (!words) {
+    console.warn(`suggest: no answer for "${q}"`);
     return new Response("Suggestion service error", { status: 502 });
   }
-  const response = new Response(JSON.stringify({ suggestions: words }), {
+  const response = new Response(JSON.stringify({ suggestions: words.slice(0, 8) }), {
     status: 200,
-    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${DAY}` },
+    // None found: kept an hour only, a service that was away a moment isn't remembered all day.
+    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${words.length ? DAY : 3600}` },
   });
   ctx.waitUntil(cache.put(cacheKey, response.clone()));
   return response;
+}
+
+/** Search words from a list of strings or objects ([read]), cleaned; null when [list] isn't one. */
+const wordsFrom = (list, read) => Array.isArray(list)
+  ? list.map(read).filter((w) => typeof w === "string" && w.trim()).map((w) => w.trim())
+  : null;
+
+/** Google's suggestions for [q] (in Dutch, for Belgium); null when Google didn't answer. */
+async function googleSuggestions(q) {
+  const params = new URLSearchParams({ client: "firefox", hl: "nl", gl: "be", q });
+  try {
+    const answer = await fetch(`https://suggestqueries.google.com/complete/search?${params}`);
+    if (!answer.ok) { console.warn(`suggest: Google ${answer.status}`); return null; }
+    const data = JSON.parse(new TextDecoder("utf-8").decode(await answer.arrayBuffer()));
+    return Array.isArray(data) ? wordsFrom(data[1], (w) => w) : null;
+  } catch (e) {
+    console.warn(`suggest: Google ${e}`);
+    return null;
+  }
+}
+
+/** DuckDuckGo's suggestions for [q] (Belgium, Dutch); null when it didn't answer. */
+async function duckDuckGoSuggestions(q) {
+  const params = new URLSearchParams({ q, kl: "be-nl" });
+  try {
+    const answer = await fetch(`https://duckduckgo.com/ac/?${params}`);
+    if (!answer.ok) { console.warn(`suggest: DuckDuckGo ${answer.status}`); return null; }
+    return wordsFrom(await answer.json(), (o) => o && o.phrase);
+  } catch (e) {
+    console.warn(`suggest: DuckDuckGo ${e}`);
+    return null;
+  }
 }
 
 /** Requests to the search services under way, by what they ask: one answer for all who ask the same at once. */

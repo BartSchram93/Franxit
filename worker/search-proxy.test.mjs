@@ -26,7 +26,15 @@ globalThis.fetch = async (url, init) => {
       { url: "https://www.fnac.be/a1", title: "" },
     ] });
   }
-  if (String(url).startsWith("https://suggestqueries.google.com/")) return new Response(JSON.stringify(["play", ["playstation 5", "playstation 5 pro", 3, ""]]));
+  if (String(url).startsWith("https://suggestqueries.google.com/")) {
+    // Google turning the Worker away for a while.
+    if (String(url).includes("q=sony")) return new Response("<html>unusual traffic</html>", { status: 429 });
+    return new Response(JSON.stringify(["play", ["playstation 5", "playstation 5 pro", 3, ""]]));
+  }
+  if (String(url).startsWith("https://duckduckgo.com/ac/")) {
+    if (String(url).includes("q=sony+xyz")) return new Response("down", { status: 503 });
+    return Response.json([{ phrase: "sony wh-1000xm5" }, { phrase: "sony bravia" }, {}]);
+  }
   if (String(url).startsWith("https://serpapi.com/search.json")) {
     const u = new URL(url);
     if (u.searchParams.get("api_key") === "SPENT") return Response.json({ error: "Your account has run out of searches." }, { status: 429 });
@@ -132,4 +140,9 @@ const same = await Promise.all([1, 2, 3].map(() => gs("/search?q=sony wh-1000xm5
 assert.ok(same.every((x) => x.status === 200));
 assert.equal((await Promise.all(same.map((x) => x.json()))).filter((x) => x.shopping_results[0].source === "Krëfel").length, 3);
 assert.equal(calls.filter((c) => c.url.includes("litescrape")).length, 1);
+// Google not answering: DuckDuckGo's suggestions; neither: an error, not remembered.
+r = await worker.fetch(new Request("https://w/api/suggest?q=sony", { headers: { "X-Franxit-Token": "T" } }), env, ctx);
+assert.deepEqual(await r.json(), { suggestions: ["sony wh-1000xm5", "sony bravia"] });
+r = await worker.fetch(new Request("https://w/api/suggest?q=sony xyz", { headers: { "X-Franxit-Token": "T" } }), env, ctx);
+assert.equal(r.status, 502);
 console.log("worker tests ok");
