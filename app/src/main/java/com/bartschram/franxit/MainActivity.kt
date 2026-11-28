@@ -112,6 +112,25 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
     // Products swiped away are hidden while their Undo time runs.
     val products = remember(allProducts, removing) { allProducts.filter { it.id !in removing } }
     val progress by repo.progress.collectAsState()
+    // "Refresh all", running as background work: shown as refreshing while it runs, and how it went once it's done.
+    val refreshWork by remember {
+        androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(com.bartschram.franxit.work.RefreshWorker.NAME)
+    }.collectAsState(initial = null)
+    val refreshingAll = refreshWork.orEmpty().any { !it.state.isFinished }
+    // The refreshes already reported (or done before the app opened): each one's result is said once.
+    var reportedRefreshes by remember { mutableStateOf<Set<java.util.UUID>?>(null) }
+    LaunchedEffect(refreshWork) {
+        val work = refreshWork ?: return@LaunchedEffect
+        val done = work.filter { it.state == androidx.work.WorkInfo.State.SUCCEEDED }
+        reportedRefreshes?.let { reported ->
+            done.filter { it.id !in reported }.forEach { info ->
+                val failed = info.outputData.getInt(com.bartschram.franxit.work.RefreshWorker.FAILED, 0)
+                if (failed == 1) Toast.makeText(context, t("1 product couldn't be checked"), Toast.LENGTH_LONG).show()
+                else if (failed > 1) Toast.makeText(context, t("%d products couldn't be checked", failed), Toast.LENGTH_LONG).show()
+            }
+        }
+        reportedRefreshes = (reportedRefreshes ?: emptySet()) + done.map { it.id }
+    }
     val confirmed by repo.confirmed.collectAsState()
     val found by repo.found.collectAsState()
     val scope = rememberCoroutineScope()
@@ -310,17 +329,10 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
     } else {
         ListScreen(
             products = products,
-            refreshing = refreshing,
+            refreshing = refreshing || refreshingAll,
             progress = progress,
-            onRefresh = {
-                scope.launch {
-                    refreshing = true
-                    val summary = repo.checkAll()
-                    refreshing = false
-                    if (summary.failed == 1) toast(t("1 product couldn't be checked"))
-                    else if (summary.failed > 1) toast(t("%d products couldn't be checked", summary.failed))
-                }
-            },
+            // Android's own background work: it goes on when you leave the app (see RefreshWorker).
+            onRefresh = { com.bartschram.franxit.work.RefreshWorker.start(context) },
             onOpen = { selectedId = it.id },
             // At the limit: said before a search is spent.
             onAdd = { scope.launch { if (repo.canAdd()) searching = true else toast(limitMessage) } },
