@@ -1,7 +1,7 @@
 // Cloudflare Worker between the Franxit app and Google Shopping.
 //
 // - Google Shopping: for a product just added (the app sends X-Franxit-Speed: fast) through SerpApi (secrets
-//   SERPAPI_KEY, and SERPAPI2_KEY when the first's searches are used up), a search in a second or two, a product's shops
+//   SERPAPI2_KEY), a search in a second or two, a product's shops
 //   in about one; LiteScrape (secret LITESCRAPE_KEY), slower but cheaper, answers the nightly checks, and also when
 //   SerpApi can't (both keys used up, an error). The keys live here only; the app never has them. Both answers are
 //   given to the app in the same format and as strictly filtered (see below).
@@ -10,7 +10,7 @@
 // - A limit on fresh searches (the ones that cost a LiteScrape request) per IP address per day.
 // - Optional: the secret APP_TOKEN. When it is set, only requests that carry it (the app does) pass.
 // - POST /recognize: a photo of a product (JPEG, sent only when you choose so in the app) goes to Google Lens through
-//   SerpApi (secret SERPAPI_KEY, and SERPAPI2_KEY when the first's searches are used up): uploaded to SerpApi's Image API, then searched; the titles of the pages with the
+//   SerpApi (secret SERPAPI2_KEY): uploaded to SerpApi's Image API, then searched; the titles of the pages with the
 //   same product come back ("Theelichthouder - Molly - geglazuurd"). Without that key, Google Cloud Vision's web
 //   detection (secret VISION_KEY) is used. The photo is not kept here.
 // - POST /api/product-search {"query": "…"}: products found on the web (Exa, secret EXA_API_KEY), as {"products": [{title, description, url, imageUrl, price, currency, retailer,
@@ -70,8 +70,8 @@ async function recognize(request, env, ctx) {
 
 const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-/** SerpApi's keys in order: the second (SERPAPI2_KEY) when the first's searches are used up or it is refused. */
-const serpKeys = (env) => [env.SERPAPI_KEY, env.SERPAPI2_KEY].filter(Boolean);
+/** SerpApi's key: SERPAPI2_KEY only (the first account isn't used anymore). */
+const serpKeys = (env) => [env.SERPAPI2_KEY].filter(Boolean);
 
 /** Whether SerpApi's answer says the key can't search (searches used up, a wrong key): then the next key is tried. */
 const keySpent = (status, error) => status === 401 || status === 429 || /run out|searches|invalid api key|account/i.test(error || "");

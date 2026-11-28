@@ -96,7 +96,7 @@ r = await worker.fetch(new Request("https://w/api/suggest?q=play", { headers: { 
 assert.deepEqual(await r.json(), { suggestions: ["playstation 5", "playstation 5 pro"] });
 
 // Google Shopping: SerpApi when the app asks for speed (a product just added), LiteScrape otherwise (the nightly checks).
-const gs = (path, fast, e = { APP_TOKEN: "T", SERPAPI_KEY: "SPENT", SERPAPI2_KEY: "K2", LITESCRAPE_KEY: "L" }) =>
+const gs = (path, fast, e = { APP_TOKEN: "T", SERPAPI_KEY: "OLD", SERPAPI2_KEY: "K2", LITESCRAPE_KEY: "L" }) =>
   worker.fetch(new Request("https://w" + path, { headers: { "X-Franxit-Token": "T", "CF-Connecting-IP": "9.9.9.9", ...(fast ? { "X-Franxit-Speed": "fast" } : {}) } }), e, ctx);
 calls.length = 0;
 r = await gs("/search?q=sony wh-1000xm5", true);
@@ -104,7 +104,9 @@ j = await r.json();
 assert.equal(j.shopping_results.length, 1);  // the XM4 is another model
 assert.equal(j.shopping_results[0].source, "Coolblue.be");
 assert.ok(j.shopping_results[0].immersive_product_page_token.startsWith("sa."));
-assert.equal(calls.filter((c) => c.url.includes("serpapi")).length, 2);  // the first key used up: the second
+// Only the second account's key; the first isn't asked.
+assert.equal(calls.filter((c) => c.url.includes("serpapi")).length, 1);
+assert.ok(calls.find((c) => c.url.includes("serpapi")).url.includes("api_key=K2"));
 assert.ok(!calls.some((c) => c.url.includes("litescrape")));
 // Its shops: SerpApi's, filtered (another model, a second-hand shop).
 r = await gs("/stores?page_token=" + encodeURIComponent(j.shopping_results[0].immersive_product_page_token), false);
