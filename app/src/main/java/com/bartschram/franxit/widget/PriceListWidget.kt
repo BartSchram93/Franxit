@@ -67,7 +67,8 @@ class PriceListWidget : GlanceAppWidget() {
             val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
             val alertsOnly = prefs.getBoolean("alerts_only", false)
             val sort = runCatching { SortOrder.valueOf(prefs.getString("sort", null)!!) }.getOrDefault(SortOrder.ADDED)
-            val products = sort.apply(if (alertsOnly) all.filter { it.targetPrice != null } else all)
+            val custom = com.bartschram.franxit.data.CustomOrder.decode(prefs.getString("custom_order", null))
+            val products = sort.apply(if (alertsOnly) all.filter { it.targetPrice != null } else all, custom)
             val discounts = Discounts.load(context)
             // Small copies of the photos; widgets have a tight memory budget for images.
             val photos = remember(products) {

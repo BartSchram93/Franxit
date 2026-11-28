@@ -124,6 +124,8 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
     var sort by remember {
         mutableStateOf(runCatching { SortOrder.valueOf(prefs.getString("sort", null)!!) }.getOrDefault(SortOrder.ADDED))
     }
+    // Your own order of the products (SortOrder.CUSTOM), dragged on the Overview.
+    var customOrder by remember { mutableStateOf(com.bartschram.franxit.data.CustomOrder.decode(prefs.getString("custom_order", null))) }
     var photoVersion by remember { mutableStateOf(0) }
     var showTips by remember { mutableStateOf(!prefs.getBoolean("tips_seen", false)) }
     var alertsOnly by remember { mutableStateOf(prefs.getBoolean("alerts_only", false)) }
@@ -324,6 +326,12 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
                 scope.launch { runCatching { PriceListWidget().updateAll(context) } }
             },
             alertsOnly = alertsOnly,
+            customOrder = customOrder,
+            onReorder = {
+                customOrder = it
+                prefs.edit { putString("custom_order", com.bartschram.franxit.data.CustomOrder.encode(it)) }
+                scope.launch { runCatching { PriceListWidget().updateAll(context) } }
+            },
             onAlertsOnly = {
                 alertsOnly = it
                 prefs.edit { putBoolean("alerts_only", it) }

@@ -3,6 +3,9 @@ package com.bartschram.franxit.ui
 /** The Dutch for each English text in the app (see [L10n]). Written to read naturally, not word for word. */
 internal val DUTCH_TEXTS: Map<String, String> = mapOf(
     "Overview" to "Overzicht",
+    "My order" to "Eigen volgorde",
+    "Sorting: my order" to "Sortering: eigen volgorde",
+    "Hold a product and drag it to put the list in your own order" to "Houd een product vast en sleep het om de lijst in je eigen volgorde te zetten",
     "Date added" to "Datum toegevoegd",
     "Lowest price" to "Laagste prijs",
     "Highest price" to "Hoogste prijs",

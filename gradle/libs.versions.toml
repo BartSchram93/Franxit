@@ -12,6 +12,7 @@ robolectric = "4.15.1"
 orgJson = "20240303"
 aptabase = "0.1.0"
 mlkitText = "16.0.1"
+reorderable = "3.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -33,6 +34,8 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 aptabase = { group = "com.github.aptabase", name = "aptabase-kotlin", version.ref = "aptabase" }
 # Reads the text on a photo of a price tag on the phone itself (the model ships in the app: no upload).
+# Dragging products into your own order on the Overview.
+reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.ref = "reorderable" }
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitText" }
 
 [plugins]

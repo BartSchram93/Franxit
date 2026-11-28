@@ -3,6 +3,9 @@ package com.bartschram.franxit.ui
 /** The French for each English text in the app (see [L10n]). Written to read naturally, not word for word. */
 internal val FRENCH_TEXTS: Map<String, String> = mapOf(
     "Overview" to "Aperçu",
+    "My order" to "Mon ordre",
+    "Sorting: my order" to "Tri : mon ordre",
+    "Hold a product and drag it to put the list in your own order" to "Maintiens un produit et fais-le glisser pour classer la liste dans ton propre ordre",
     "Date added" to "Date d'ajout",
     "Lowest price" to "Prix le plus bas",
     "Highest price" to "Prix le plus haut",

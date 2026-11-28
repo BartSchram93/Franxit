@@ -28,6 +28,7 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.width
@@ -96,17 +97,22 @@ import com.bartschram.franxit.ui.theme.ChartLine
 import com.bartschram.franxit.ui.theme.PriceDown
 import com.bartschram.franxit.ui.theme.PriceUp
 import com.bartschram.franxit.ui.theme.Warning
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 enum class SortOrder(val label: String) {
     ADDED("Date added"),
+    /** Yours: products dragged where you want them (see CustomOrder). */
+    CUSTOM("My order"),
     PRICE_UP("Lowest price"),
     PRICE_DOWN("Highest price"),
     BEST_DEALS("Best deals"),
     NAME("Name");
 
     // Products without a price yet go last either way.
-    fun apply(products: List<Product>): List<Product> = when (this) {
+    fun apply(products: List<Product>, custom: List<Long> = emptyList()): List<Product> = when (this) {
         ADDED -> products
+        CUSTOM -> com.bartschram.franxit.data.CustomOrder.apply(products, custom) { it.id }
         PRICE_UP -> products.sortedBy { it.latest?.price ?: Double.MAX_VALUE }
         PRICE_DOWN -> products.sortedByDescending { it.latest?.price ?: -1.0 }
         // By the Buy or wait score; products without enough history go last.
@@ -126,6 +132,9 @@ fun ListScreen(
     onAdd: () -> Unit,
     sort: SortOrder,
     onSort: (SortOrder) -> Unit,
+    /** Your own order (product ids), for [SortOrder.CUSTOM]; [onReorder] keeps a new one. */
+    customOrder: List<Long> = emptyList(),
+    onReorder: (List<Long>) -> Unit = {},
     alertsOnly: Boolean,
     onAlertsOnly: (Boolean) -> Unit,
     onSetAlert: (Product, Double?) -> Unit,
@@ -154,8 +163,23 @@ fun ListScreen(
     // it a fresh card.
     val undone = remember { mutableStateMapOf<Long, Int>() }
     var alertFor by remember { mutableStateOf<Product?>(null) }
-    val sorted = remember(products, sort, alertsOnly) {
-        sort.apply(if (alertsOnly) products.filter { it.targetPrice != null } else products)
+    val sorted = remember(products, sort, alertsOnly, customOrder) {
+        sort.apply(if (alertsOnly) products.filter { it.targetPrice != null } else products, customOrder)
+    }
+    // The cards as shown, moved while you drag one; back to [sorted] whenever that changes.
+    var shown by remember(sorted) { mutableStateOf(sorted) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val haptics = LocalHapticFeedback.current
+    fun idOf(key: Any?): Long? = (key as? String)?.substringBefore(':')?.toLongOrNull()
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val moved = idOf(from.key)
+        val target = idOf(to.key)
+        // Only among the products: not above the title or the tips.
+        if (moved != null && target != null) {
+            val ids = com.bartschram.franxit.data.CustomOrder.move(shown.map { it.id }, moved, target)
+            shown = ids.mapNotNull { id -> shown.firstOrNull { it.id == id } }
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
     }
     val scope = rememberCoroutineScope()
     Scaffold(
@@ -191,6 +215,7 @@ fun ListScreen(
             },
         ) {
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize(),
@@ -328,7 +353,10 @@ fun ListScreen(
                     // For new users, until they tap Got it.
                     item { Tips(onDone = onTipsSeen) }
                 }
-                items(sorted, key = { "${it.id}:${undone[it.id] ?: 0}" }) { product ->
+                items(shown, key = { "${it.id}:${undone[it.id] ?: 0}" }) { product ->
+                    val key = "${product.id}:${undone[product.id] ?: 0}"
+                    // Hold a card and drag it up or down: your own order. Not while only alerts are shown (a part of them).
+                    ReorderableItem(reorder, key = key, enabled = !alertsOnly) { lifted ->
                     // Swipe left to stop tracking; the Undo bar brings it back.
                     val swipe = rememberSwipeToDismissBoxState()
                     SwipeToDismissBox(
@@ -364,8 +392,35 @@ fun ListScreen(
                             loading = refreshing && product.latest == null && product.lastError == null,
                             onClick = { onOpen(product) },
                             // A price alert needs a price; without one, long-press does nothing.
-                            onLongClick = if (product.latest != null) ({ alertFor = product }) else null,
+                            lifted = lifted,
+                            modifier = Modifier.longPressDraggableHandle(
+                                enabled = !alertsOnly,
+                                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                                onDragStopped = {
+                                    val ids = shown.map { it.id }
+                                    if (ids != sorted.map { it.id }) {
+                                        val before = sort
+                                        val beforeOrder = customOrder
+                                        onReorder(ids)
+                                        // Dragged in another sorting: your own order from now on, starting from what you saw.
+                                        if (before != SortOrder.CUSTOM) {
+                                            onSort(SortOrder.CUSTOM)
+                                            scope.launch {
+                                                snackbar.currentSnackbarData?.dismiss()
+                                                val result = snackbar.showSnackbar(
+                                                    t("Sorting: my order"), actionLabel = t("Undo"), duration = SnackbarDuration.Short,
+                                                )
+                                                if (result == SnackbarResult.ActionPerformed) {
+                                                    onReorder(beforeOrder)
+                                                    onSort(before)
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                            ),
                         ) }
+                    }
                 }
             }
         }
@@ -426,7 +481,10 @@ private fun ProductCard(
     photoVersion: Int,
     loading: Boolean,
     onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
+    /** Being dragged: raised above the others. */
+    lifted: Boolean = false,
+    /** Holding it drags it (your own order). */
+    modifier: Modifier = Modifier,
 ) {
     val latest = product.latest
     val context = LocalContext.current
@@ -443,13 +501,11 @@ private fun ProductCard(
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        modifier = Modifier
+        shadowElevation = if (lifted) 8.dp else 0.dp,
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } },
-            ),
+            .clickable(onClick = onClick),
     ) {
         Column(Modifier.padding(16.dp)) {
             // Next to the photo two columns: name and shop on the left, price with the advice right under it.
@@ -550,7 +606,7 @@ private fun Tips(onDone: (() -> Unit)?) {
                 }
             }
             Tip(Icons.Default.Add, "Add a product with the + at the bottom right, or share a link from your browser")
-            Tip(Icons.Default.Notifications, "Long-press a product to set a price alert")
+            Tip(FilterListIcon, "Hold a product and drag it to put the list in your own order")
             Tip(Icons.Default.Delete, "Swipe a product left to remove it")
             Tip(FilterListIcon, "Sort or show only alerts")
             onDone?.let { TextButton(onClick = it, modifier = Modifier.align(Alignment.End)) { Text("Got it") } }
