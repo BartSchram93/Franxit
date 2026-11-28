@@ -3,3 +3,4 @@
 • Prix Conrad TVA comprise, bol.com via lien partenaire
 • Une vérification bloquée ne retient plus les autres
 • 20 produits maximum à la fois
+• L'actualisation continue quand tu quittes l'appli

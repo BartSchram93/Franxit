@@ -3,3 +3,4 @@
 • Conrad prices with VAT, bol.com via partner link
 • One stuck check no longer holds up the others
 • At most 20 products at once
+• Refreshing goes on when you leave the app
