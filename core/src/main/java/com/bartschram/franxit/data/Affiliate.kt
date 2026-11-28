@@ -18,6 +18,9 @@ object Affiliate {
         "utm_content" to "txl",
     )
 
+    /** Whether a shop's links carry Franxit's codes (said under the shops, see the app's Shops today). */
+    fun isPartner(seller: String): Boolean = Shops.name(seller).equals("Bol.com", ignoreCase = true)
+
     /** [url] with Franxit's codes when it's a page of a shop with a partner programme; as it is otherwise. */
     fun tag(url: String): String {
         val uri = runCatching { URI(url) }.getOrNull() ?: return url

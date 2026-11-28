@@ -33,4 +33,10 @@ class AffiliateTest {
             "not a link",
         )) assertEquals(url, Affiliate.tag(url))
     }
+
+    @Test
+    fun bolComIsAPartnerUnderEachOfItsNames() {
+        for (name in listOf("bol.com", "Bol.", "Bol Plaza", "bol")) assertEquals(name, true, Affiliate.isPartner(name))
+        for (name in listOf("Coolblue.be", "MediaMarkt", "Amazon.com.be", "Fnac.be")) assertEquals(name, false, Affiliate.isPartner(name))
+    }
 }

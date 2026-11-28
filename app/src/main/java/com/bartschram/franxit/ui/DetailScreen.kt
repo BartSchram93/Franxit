@@ -688,6 +688,15 @@ private fun ShopsToday(
             Text(" \u203A", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    // Only when a shop shown has Franxit's partner codes on its link (see Affiliate).
+    if (shown.any { com.bartschram.franxit.data.Affiliate.isPartner(it.seller) }) {
+        Text(
+            "Some links are partner links.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
     if (offers.size > SHOPS_SHOWN) {
         // A small action, not a heading: the list ends at its last shop.
         TextButton(onClick = { showAll = !showAll }, contentPadding = PaddingValues(0.dp)) {
