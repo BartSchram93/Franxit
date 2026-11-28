@@ -30,8 +30,7 @@ import java.util.Locale
 
 /**
  * Sets, changes or removes [product]'s price alert: [onSave] gets the new amount, or null to
- * remove it. Used on the detail screen and by long-pressing a card on the Overview, where
- * [showName] says which product it's for.
+ * remove it. Used on the detail screen; [showName] also names the product.
  */
 @Composable
 fun PriceAlertDialog(product: Product, onDismiss: () -> Unit, showName: Boolean = false, onSave: (Double?) -> Unit) {

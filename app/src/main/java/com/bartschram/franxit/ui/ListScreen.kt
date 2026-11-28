@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -162,7 +163,6 @@ fun ListScreen(
     // return still "swiped away" and be removed again at once. A new key after each Undo gives
     // it a fresh card.
     val undone = remember { mutableStateMapOf<Long, Int>() }
-    var alertFor by remember { mutableStateOf<Product?>(null) }
     val sorted = remember(products, sort, alertsOnly, customOrder) {
         sort.apply(if (alertsOnly) products.filter { it.targetPrice != null } else products, customOrder)
     }
@@ -426,10 +426,6 @@ fun ListScreen(
         }
     }
 
-    // Long-pressing a card sets its price alert without opening the product.
-    alertFor?.let { product ->
-        PriceAlertDialog(product, onDismiss = { alertFor = null }, showName = true) { price -> onSetAlert(product, price) }
-    }
 }
 
 internal val ThumbnailSize = 44.dp
@@ -606,7 +602,8 @@ private fun Tips(onDone: (() -> Unit)?) {
                 }
             }
             Tip(Icons.Default.Add, "Add a product with the + at the bottom right, or share a link from your browser")
-            Tip(FilterListIcon, "Hold a product and drag it to put the list in your own order")
+            Tip(Icons.Default.Menu, "Hold a product and drag it to put the list in your own order")
+            Tip(Icons.Default.Notifications, "Open a product to set a price alert")
             Tip(Icons.Default.Delete, "Swipe a product left to remove it")
             Tip(FilterListIcon, "Sort or show only alerts")
             onDone?.let { TextButton(onClick = it, modifier = Modifier.align(Alignment.End)) { Text("Got it") } }
