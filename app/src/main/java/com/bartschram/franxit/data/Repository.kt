@@ -379,6 +379,20 @@ class Repository private constructor(context: Context) {
 
 
     /** Today's shops of [product] as their own pages show them now, stored again when that changed anything. */
+    /**
+     * A Google Shopping product that Google no longer finds, checked at the shops it found before: true when at least
+     * one of their pages confirms a price (stored as today's), false when none does.
+     */
+    private fun fromKnownShops(product: Product, lookups: Int, now: Long): Boolean {
+        val checked = checkShopPages(product, product.offers, Scraper.Result(product.name, emptyList()), lookups)
+        val confirmed = _confirmed.value[product.id].orEmpty()
+        val cheapest = Offers.cheapest(checked.filter { TrustedShops.key(it.seller) in confirmed }) ?: return false
+        db.replaceOffers(product.id, checked)
+        db.savePrice(product.id, PricePoint(LocalDate.now(), cheapest.price, cheapest.seller, checked.size, now, cheapest.inStock))
+        db.markChecked(product.id, now, null, null)
+        return true
+    }
+
     private fun recheckShopPages(product: Product, lookups: Int) {
         val checked = checkShopPages(product, product.offers, Scraper.Result(product.name, emptyList()), lookups)
         if (checked == product.offers) return
@@ -1184,6 +1198,9 @@ class Repository private constructor(context: Context) {
         } catch (e: Exception) {
             // Google Shopping used up (or its key refused): not the customer's problem, tried again at the next check.
             if (query != null && e.message in setOf(GoogleShopping.NO_SEARCHES_LEFT, GoogleShopping.BAD_KEY)) return null
+            // Google Shopping doesn't list it (anymore, or under these words): Google is no must. The shops known from
+            // before are read on their own pages, and only the prices those pages confirm count.
+            if (query != null && e.message == GoogleShopping.NOT_FOUND && product.offers.isNotEmpty() && fromKnownShops(product, lookups, now)) return null
             // At night, no connection says nothing about the product (the phone's network asleep): not shown, the
             // check is tried again. Every product said "No internet connection" in the morning.
             val connection = e.message.orEmpty().let { it.startsWith("No internet connection") || it.startsWith("Connection") && "lost" in it }
