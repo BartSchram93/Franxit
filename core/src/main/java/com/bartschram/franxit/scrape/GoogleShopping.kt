@@ -22,6 +22,8 @@ object GoogleShopping {
     private val BIG_SHOPS = listOf(
         "bol" to "bol.com", "coolblue" to "coolblue.be", "fnac" to "fnac.be", "mediamarkt" to "mediamarkt.be",
         "krefel" to "krefel.be", "krëfel" to "krefel.be",
+        // "Conrad Electronic", linking to conrad.nl: its Belgian site.
+        "conrad" to "conrad.be",
         // Brand stores Google Shopping names without a site.
         "nintendo" to "store.nintendo.com",
         // Amazon for Belgium ("Amazon", "Amazon.be"): amazon.com.be.

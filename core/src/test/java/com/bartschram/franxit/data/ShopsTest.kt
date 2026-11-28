@@ -7,6 +7,15 @@ import org.junit.Test
 class ShopsTest {
 
     @Test
+    fun conradElectronicIsConradBe() {
+        // Google Shopping's "Conrad Electronic" links to conrad.nl, at business prices without VAT (€ 64,45 for
+        // € 77,99): the same shop as Conrad.be, read at its Belgian site.
+        assertEquals("Conrad.be", Shops.name("Conrad Electronic"))
+        assertTrue(TrustedShops.same("Conrad Electronic", "Conrad.be"))
+        assertEquals("conrad.be", com.bartschram.franxit.scrape.GoogleShopping.siteOf("Conrad Electronic"))
+    }
+
+    @Test
     fun namesShopsByTheirWebsite() {
         assertEquals("Bol.com", Shops.name("Bol."))
         assertEquals("Bol.com", Shops.name("Bol Plaza"))

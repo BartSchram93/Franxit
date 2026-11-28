@@ -23,6 +23,10 @@ object Shops {
         "dreamland" to "Dreamland.be",
         "x2o" to "X2O.be",
         "bax music" to "Bax-shop.be",
+        // Google Shopping's name for Conrad, whose link goes to conrad.nl (business prices, without VAT): the same
+        // shop as Conrad.be, read at its Belgian site.
+        "conrad" to "Conrad.be",
+        "conrad electronic" to "Conrad.be",
         "bax-shop" to "Bax-shop.be",
         "gear4music" to "Gear4music.be",
     )
