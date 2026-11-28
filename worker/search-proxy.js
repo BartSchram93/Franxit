@@ -1,9 +1,9 @@
 // Cloudflare Worker between the Franxit app and Google Shopping.
 //
-// - Google Shopping: for a product just added (the app sends X-Franxit-Speed: fast) through SerpApi (secrets
+// - Google Shopping: for a product just added (the app sends X-Franxit-Speed: fast) through SerpApi (secret
 //   SERPAPI2_KEY), a search in a second or two, a product's shops
 //   in about one; LiteScrape (secret LITESCRAPE_KEY), slower but cheaper, answers the nightly checks, and also when
-//   SerpApi can't (both keys used up, an error). The keys live here only; the app never has them. Both answers are
+//   SerpApi can't (its searches used up, an error). The keys live here only; the app never has them. Both answers are
 //   given to the app in the same format and as strictly filtered (see below).
 // - The app can only ask for two things (a search and a product's shops), with fixed settings.
 // - Answers are kept for a day and shared by everyone: the same product costs one search a day.
