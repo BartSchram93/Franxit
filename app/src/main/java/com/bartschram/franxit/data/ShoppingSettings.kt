@@ -40,6 +40,13 @@ object ShoppingSettings {
     fun lastExtraOffers(context: Context, productId: Long): List<ShopOffer>? =
         loadOffers(context, "extra_offers_$productId", EXTRA_VERSION, null)
 
+    /** The day a Google Shopping product (one tracked by its search) was last searched for; null when never. */
+    fun googleDay(context: Context, productId: Long): String? = prefs(context).getString("google_day_$productId", null)
+
+    fun saveGoogleDay(context: Context, productId: Long, day: String) {
+        prefs(context).edit().putString("google_day_$productId", day).apply()
+    }
+
     /** The day of Google Shopping's last search for a product ("2026-11-24"), whatever it found; null when never. */
     fun lastExtraDay(context: Context, productId: Long): String? =
         prefs(context).getString("extra_offers_$productId", null)?.let { runCatching { JSONObject(it) }.getOrNull() }

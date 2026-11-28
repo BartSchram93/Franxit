@@ -241,6 +241,18 @@ class Repository private constructor(context: Context) {
 
     private val RETRY_AFTER_MS = 60_000L
 
+    /** How often Google Shopping is asked again for a product whose known shops still confirm a price. */
+    private val GOOGLE_EVERY_DAYS = 7L
+
+    private fun weekAgo() = LocalDate.now().minusDays(GOOGLE_EVERY_DAYS).toString()
+
+    /**
+     * Whether a known shop confirmed the product's price lately: its last check didn't fail and today's price, or one
+     * of the last few days' (a product checked every three days, see UpdatePolicy), was stored.
+     */
+    private fun shopsStillConfirm(product: Product): Boolean =
+        product.lastError == null && product.latest?.day?.let { !it.isBefore(LocalDate.now().minusDays(3)) } == true
+
     private fun extraShops(
         product: Product, query: String?, reference: Double?, ownShops: Int, waiting: Boolean = false,
         /** Google's first shops (its search's), before its page of the product adds more. */
@@ -257,6 +269,11 @@ class Repository private constructor(context: Context) {
         // again. Google is asked at night, where its slowness bothers no one; a product new to it is asked at once.
         val yesterday = LocalDate.now().minusDays(1).toString()
         if (waiting && ShoppingSettings.lastExtraDay(appContext, product.id)?.let { it >= yesterday } == true) return Extras(last)
+        // Google once a week: its shops are read on their own pages every day, and new shops are looked for weekly.
+        // Sooner when the known shops confirm no price anymore (the last check ended without one, or failed).
+        if (last.isNotEmpty() && shopsStillConfirm(product) &&
+            ShoppingSettings.lastExtraDay(appContext, product.id)?.let { it > weekAgo() } == true
+        ) return Extras(last)
         // What results are held against: the name with its model code ("… Zilverkleurig" + "GM-2100YM-8AER"), so another colour's code is out.
         val matchName = matchName(product)
         // The wording that worked last time first, then the product's name, its fuller name, and "kopen".
@@ -1193,8 +1210,16 @@ class Repository private constructor(context: Context) {
             recheckShopPages(product, lookups)
             return null
         }
+        // A product tracked by its Google Shopping search: Google once a week, its shops' own pages read every day
+        // meanwhile; Google sooner when they confirm no price anymore.
+        if (query != null && product.offers.isNotEmpty() && shopsStillConfirm(product) &&
+            ShoppingSettings.googleDay(appContext, product.id)?.let { it > weekAgo() } == true &&
+            fromKnownShops(product, lookups, now)
+        ) return null
         val result = try {
-            if (query == null) readPage(product.url) else GoogleShopping.within(googleTime(lookups)) { searchGoogleShopping(product.id, query) }
+            if (query == null) readPage(product.url)
+            else GoogleShopping.within(googleTime(lookups)) { searchGoogleShopping(product.id, query) }
+                .also { ShoppingSettings.saveGoogleDay(appContext, product.id, LocalDate.now().toString()) }
         } catch (e: Exception) {
             // Google Shopping used up (or its key refused): not the customer's problem, tried again at the next check.
             if (query != null && e.message in setOf(GoogleShopping.NO_SEARCHES_LEFT, GoogleShopping.BAD_KEY)) return null

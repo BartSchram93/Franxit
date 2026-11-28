@@ -1,1 +1,3 @@
-• Long search suggestions are now fully readable
+• Fewer searches: Google Shopping once a week, the shops every day
+• Conrad prices with VAT, bol.com links as partner links
+• One stuck check no longer holds up the others
