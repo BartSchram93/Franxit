@@ -189,9 +189,14 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) requestNotifications()
     }
+    val limitMessage = t("You're following the maximum of %d products. Remove one to add another.", Repository.MAX_PRODUCTS)
     fun add(url: String, via: String, title: String? = null) {
-        Analytics.track("product_added", mapOf("via" to via))
         scope.launch {
+            if (!repo.canAdd()) {
+                toast(limitMessage)
+                return@launch
+            }
+            Analytics.track("product_added", mapOf("via" to via))
             refreshing = true
             // The product opens at once, with its searching words; vergelijk.be's shops come in first,
             // Google Shopping's after.
@@ -317,7 +322,8 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
                 }
             },
             onOpen = { selectedId = it.id },
-            onAdd = { searching = true },
+            // At the limit: said before a search is spent.
+            onAdd = { scope.launch { if (repo.canAdd()) searching = true else toast(limitMessage) } },
             sort = sort,
             onSort = {
                 sort = it

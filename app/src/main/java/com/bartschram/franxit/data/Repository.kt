@@ -128,6 +128,8 @@ class Repository private constructor(context: Context) {
      * its searching words. A check that fails is shown on the product (why, in words), not thrown.
      */
     suspend fun add(url: String, name: String? = null, onCreated: (Long) -> Unit = {}): Long = withContext(Dispatchers.IO) {
+        // At most [MAX_PRODUCTS] at once: remove one to add another.
+        if (!canAdd()) throw ProductLimitReached()
         val host = runCatching { URI(url).host }.getOrNull() ?: url
         // Until the first check names the product: the shop's address, or a plain label for a comparison page.
         val placeholder = if (host.endsWith("vergelijk.be")) "New product" else host
@@ -145,6 +147,14 @@ class Repository private constructor(context: Context) {
         changed()
         id
     }
+
+    /** Whether another product can be tracked: fewer than [MAX_PRODUCTS] (one being removed doesn't count). */
+    suspend fun canAdd(): Boolean = withContext(Dispatchers.IO) {
+        db.products().count { it.id !in _removing.value } < MAX_PRODUCTS
+    }
+
+    /** Tracking a product past [MAX_PRODUCTS]. */
+    class ProductLimitReached : IllegalStateException("At most $MAX_PRODUCTS products")
 
     private val _removing = MutableStateFlow<Set<Long>>(emptySet())
     /** Products swiped away whose Undo time is still running: hidden, not yet deleted. */
@@ -1393,6 +1403,12 @@ class Repository private constructor(context: Context) {
 
     companion object {
         private const val PARALLEL_CHECKS = 4
+
+        /**
+         * The most products tracked at once, on a phone: each costs searches every week and time at every refresh.
+         * Products tracked before the limit stay; only adding waits until there are fewer.
+         */
+        const val MAX_PRODUCTS = 20
 
         /** The most a product's check may take: one refreshed while you wait, and in a refresh of all or at night. */
         private const val CHECK_LIMIT_ONE_MS = 3 * 60_000L

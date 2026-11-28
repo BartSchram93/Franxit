@@ -6,6 +6,7 @@ internal val FRENCH_TEXTS: Map<String, String> = mapOf(
     "My order" to "Mon ordre",
     "Sorting: my order" to "Tri : mon ordre",
     "Hold a product and drag it to put the list in your own order" to "Maintiens un produit et fais-le glisser pour classer la liste dans ton propre ordre",
+    "You're following the maximum of %d products. Remove one to add another." to "Tu suis le maximum de %d produits. Supprimes-en un pour en ajouter un autre.",
     "Date added" to "Date d'ajout",
     "Lowest price" to "Prix le plus bas",
     "Highest price" to "Prix le plus haut",
