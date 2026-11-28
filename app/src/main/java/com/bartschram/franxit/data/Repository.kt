@@ -398,6 +398,9 @@ class Repository private constructor(context: Context) {
     /** Google Shopping's searches of one check together: one product refreshed (you're waiting), or in the background. */
     private fun googleTime(lookups: Int) = if (lookups >= LOOKUPS_ONE) 25_000L else 90_000L
 
+    /** Past [googleTime]: the last request's answer still on its way. */
+    private val GOOGLE_GRACE_MS = 30_000L
+
     /** All shop pages of one check together: one product refreshed (you're waiting), or in the background. */
     private val SHOPS_ONE_MS = 45_000L
     private val SHOPS_ALL_MS = 120_000L
@@ -1123,8 +1126,35 @@ class Repository private constructor(context: Context) {
         }
     }
 
-    /** Scrapes one product and stores today's cheapest price. Returns an [Alert] when worth notifying. */
+    /**
+     * Scrapes one product and stores today's cheapest price. Returns an [Alert] when worth notifying. Within a time
+     * limit: a check that hangs (a page or service that never finishes) is given up and shown as too slow, so it
+     * doesn't hold up every other check, the night's and your refresh, which wait their turn behind it.
+     */
     private fun check(product: Product, lookups: Int = LOOKUPS_ALL, background: Boolean = false, onFirstResults: (() -> Unit)? = null): Alert? {
+        val running = checkRunners.submit(java.util.concurrent.Callable { checkNow(product, lookups, background, onFirstResults) })
+        val limit = if (!background && lookups == LOOKUPS_ONE) CHECK_LIMIT_ONE_MS else CHECK_LIMIT_ALL_MS
+        try {
+            return running.get(limit, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            running.cancel(true)
+            // What it got stuck on, for a look at the product's check steps.
+            steps[product.id]?.second?.let { list ->
+                ShoppingSettings.saveCheckSteps(appContext, product.id, list + ("Gave up (too slow)" to limit))
+            }
+            _confirmed.update { it - product.id }
+            _found.update { it - product.id }
+            db.markChecked(product.id, System.currentTimeMillis(), null, CHECK_TOO_SLOW)
+            throw IOException(CHECK_TOO_SLOW)
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw e.cause ?: e
+        }
+    }
+
+    /** Each check on a thread of its own, so a hung one can be left behind (see [check]). */
+    private val checkRunners = java.util.concurrent.Executors.newCachedThreadPool()
+
+    private fun checkNow(product: Product, lookups: Int, background: Boolean, onFirstResults: (() -> Unit)?): Alert? {
         _confirmed.update { it + (product.id to emptyMap()) }
         _found.update { it + (product.id to emptySet()) }
         val start = System.currentTimeMillis()
@@ -1252,9 +1282,13 @@ class Repository private constructor(context: Context) {
             }
         }
         val extras = try {
-            extrasLater.get()
+            // Within Google's own time and some: a search that never ends doesn't hold up the check.
+            extrasLater.get(googleTime(lookups) + GOOGLE_GRACE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (e: java.util.concurrent.ExecutionException) {
             throw e.cause ?: e
+        } catch (e: java.util.concurrent.TimeoutException) {
+            extrasLater.cancel(true)
+            throw IOException(GoogleShopping.TOO_SLOW)
         }
         step(product.id, "More shops (Google)")
         // Each shop's own page, where its link is known: sold out there, or another price, as the shop says it.
@@ -1317,6 +1351,12 @@ class Repository private constructor(context: Context) {
 
     companion object {
         private const val PARALLEL_CHECKS = 4
+
+        /** The most a product's check may take: one refreshed while you wait, and in a refresh of all or at night. */
+        private const val CHECK_LIMIT_ONE_MS = 3 * 60_000L
+        private const val CHECK_LIMIT_ALL_MS = 6 * 60_000L
+
+        const val CHECK_TOO_SLOW = "The check took too long, tried again at the next check"
         /** Google Shopping is searched for products with this many shops or fewer without it. */
         private const val FEW_SHOPS = 3
         private const val SILENT = "silent"
