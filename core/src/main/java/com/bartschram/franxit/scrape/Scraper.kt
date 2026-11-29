@@ -100,8 +100,12 @@ object Scraper {
 
     /**
      * A shop whose product data holds its prices without VAT (Back in use: 354.55 in the data, "€429,01 incl. BTW"
-     * on the page): the price with 21% VAT, when that one shows on the page and the data's price doesn't.
+     * on the page): the price with VAT (21%, or a lower rate such as food's), when that one shows on the page and the
+ * data's price doesn't.
      */
+    /** VAT rates (as 100 + percent) in Belgium and the Netherlands, the usual one first. */
+    private val VAT_RATES = listOf(121.0, 109.0, 106.0, 112.0)
+
     fun withVat(result: Result, html: String): Result {
         val shown = html.replace(Regex("(?is)<script.*?</script>|<style.*?</style>"), " ").replace(Regex("<[^>]+>"), " ")
             .replace(Regex("\\s+"), " ")
@@ -114,12 +118,12 @@ object Scraper {
             return written.any { Regex("""(?<![\d.,])${Regex.escape(it)}\s*(incl|inclusief|tvac|ttc|btw inbegrepen)""", RegexOption.IGNORE_CASE).containsMatchIn(shown) }
         }
         // One price shown with VAT where the data has it without: the shop's data is without VAT, all its versions'
-        // prices too (the page shows only the chosen one's).
-        val withoutVat = result.offers.any { offer ->
-            !withVatOnPage(offer.price) && withVatOnPage(Math.round(offer.price * 121.0) / 100.0)
-        }
-        if (!withoutVat) return result
-        return result.copy(offers = result.offers.map { it.copy(price = Math.round(it.price * 121.0) / 100.0) })
+        // prices too (the page shows only the chosen one's). The rate the page shows: 21%, or a lower one (food is
+        // 9% in the Netherlands, 6% in Belgium: Foods & Goods' € 17,75 is "€ 19,35 incl. VAT").
+        val rate = VAT_RATES.firstOrNull { rate ->
+            result.offers.any { offer -> !withVatOnPage(offer.price) && withVatOnPage(Math.round(offer.price * rate) / 100.0) }
+        } ?: return result
+        return result.copy(offers = result.offers.map { it.copy(price = Math.round(it.price * rate) / 100.0) })
     }
 
     /**

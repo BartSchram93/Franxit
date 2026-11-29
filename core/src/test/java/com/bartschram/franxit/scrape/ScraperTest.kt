@@ -120,6 +120,17 @@ class ScraperTest {
     }
 
     @Test
+    fun aPriceWithoutTheLowerVatOfFoodIsReadWithIt() {
+        // Foods & Goods: 17.75 in the data and "€ 17,75 excl.VAT" on the page, "€ 19,35 incl.VAT" (9% on food).
+        val data = """<script type="application/ld+json">{"@type":"Product","name":"Maltesers Chocolate Multipack (25x 37g)","offers":{"@type":"Offer","price":"17.75","priceCurrency":"EUR"}}</script>"""
+        val page = "<html><head>$data</head><body><div><s>€ 21,49</s> € 19,35<br>incl.VAT</div><span>€ 17,75</span> excl.VAT</body></html>"
+        assertEquals(19.35, Scraper.fromPage(page, "https://www.foodsandgoods.nl/en/maltesers-25x37g").offers.single().price, 0.001)
+        // Belgium's 6% the same way.
+        val be = "<html><head>$data</head><body>€ 18,82 incl. btw · € 17,75 excl. btw</body></html>"
+        assertEquals(18.82, Scraper.fromPage(be, "https://www.shop.be/p/1").offers.single().price, 0.001)
+    }
+
+    @Test
     fun aProductsBarcodesAreRead() {
         val shop = """<script type="application/ld+json">{"@type":"Product","name":"Google Pixel 11 Pro 256GB Zwart EU","gtin13":"0840353956520","offers":{"@type":"Offer","price":"879.00","priceCurrency":"EUR"}}</script>"""
         val vergelijk = """<script type="application/ld+json">{"@type":"Product","name":"Pixel 11 Pro","gtin14":["00840353956520"],"offers":{"@type":"AggregateOffer","lowPrice":"899","priceCurrency":"EUR","offers":[{"@type":"Offer","price":"899","priceCurrency":"EUR"}]}}</script>"""
