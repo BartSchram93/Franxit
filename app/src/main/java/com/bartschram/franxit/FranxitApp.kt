@@ -18,7 +18,7 @@ class FranxitApp : Application() {
         // The language first: the notification channels and texts use it.
         L10n.init(this)
         Notifier.createChannel(this)
-        // Each product's own nightly check (between 2 and 6), made again when the way it's scheduled changed.
+        // The nightly round (between 2 and 4), made again when the way it's scheduled changed.
         Repository.get(this).scheduleChecks()
         Analytics.init(this)
         Analytics.track("app_started")

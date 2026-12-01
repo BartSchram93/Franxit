@@ -143,6 +143,9 @@ fun ListScreen(
     onDiscounts: () -> Unit,
     notificationsOn: Boolean,
     onTurnOnNotifications: () -> Unit,
+    /** Why the nightly check didn't run, when known; [onBattery]: the way to lift Android's battery limits, when set. */
+    staleReason: String? = null,
+    onBattery: (() -> Unit)? = null,
     showTips: Boolean,
     /** Goes up when a product's photo changed, so the cards load it again. */
     photoVersion: Int,
@@ -305,7 +308,7 @@ fun ListScreen(
                     val stale = products.filter { it.isStale() }.mapNotNull { it.latest?.checkedAt }.maxOrNull()
                     if (stale != null) {
                         Spacer(Modifier.height(4.dp))
-                        StaleLine(stale)
+                        StaleLine(stale, staleReason, onBattery)
                     }
                     // While filtering, say so, so products don't seem to have disappeared.
                     if (alertsOnly) {
@@ -644,14 +647,22 @@ fun TargetLine(target: Double, price: Double, muted: Boolean = false) {
     }
 }
 
-/** Shown when the daily check hasn't run, e.g. because the phone's battery saver blocked it. */
+/**
+ * Shown when the daily check hasn't run, e.g. because the phone's battery saver blocked it: [reason] when known, and the
+ * way to Franxit's battery setting ([onBattery]) while Android limits it.
+ */
 @Composable
-fun StaleLine(lastSuccess: Long) {
-    Text(
-        t("Last checked %s · daily check may be blocked by battery saving", lastSuccess.ageLabel()),
-        style = MaterialTheme.typography.bodySmall,
-        color = Warning,
-    )
+fun StaleLine(lastSuccess: Long, reason: String? = null, onBattery: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (reason != null) t("Last checked %1\$s · %2\$s", lastSuccess.ageLabel(), reason)
+            else t("Last checked %s · daily check may be blocked by battery saving", lastSuccess.ageLabel()),
+            style = MaterialTheme.typography.bodySmall,
+            color = Warning,
+            modifier = Modifier.weight(1f),
+        )
+        if (onBattery != null) TextButton(onClick = onBattery) { Text("Battery") }
+    }
 }
 
 

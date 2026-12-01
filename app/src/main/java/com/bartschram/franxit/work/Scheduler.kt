@@ -8,16 +8,16 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
 /**
- * Each product is checked once a day on its own, at a moment of its own between 2 and 6 at night: every check gets
- * Android's full time for background work (a product's shops can take minutes), and the searches for many products
- * don't all come at once (DuckDuckGo blocks a burst).
+ * One nightly round that checks every product that's due (see NightWorker), at this phone's own moment between 2 and
+ * 4 at night. One task rather than one per product: Android gives an app that isn't opened every day only some ten
+ * minutes of background work a day, and a task per product used it up after two or three products (the rest waited
+ * until the app was opened, and so did their price alerts).
  */
 object Scheduler {
 
@@ -26,44 +26,48 @@ object Scheduler {
     /** The one check for all products the app used to run at a time you chose. */
     private const val OLD_WORK = "daily-price-check"
 
-    /** Bumped when the way products are scheduled changes: then each is scheduled again once. */
-    private const val VERSION = 1
+    /** The nightly round. */
+    private const val NIGHT_WORK = "night-round"
 
-    private fun workName(productId: Long) = "check-product-$productId"
+    /** Bumped when the way products are scheduled changes: then it's scheduled again once. 2: one round, no task per product. */
+    private const val VERSION = 2
 
-    /** A product's own moment between 2:00 and 6:00, the same every day (from its id). */
-    internal fun timeOf(productId: Long): LocalTime {
-        val minutes = java.util.Random(productId * 7919 + 104729).nextInt(4 * 60)
-        return LocalTime.of(2, 0).plusMinutes(minutes.toLong())
-    }
+    /** Each product's own nightly task, before version 2. */
+    private fun productWork(productId: Long) = "check-product-$productId"
 
-    /** Every product scheduled ([productIds]), the old daily check removed. Kept as they are when already scheduled. */
+    /** This phone's moment between 2:00 and 4:00 (from its anonymous id): not every phone at once. */
+    internal fun nightTime(seed: String): LocalTime =
+        LocalTime.of(2, 0).plusMinutes(java.util.Random(seed.hashCode().toLong() * 7919 + 104729).nextInt(2 * 60).toLong())
+
+    /** The nightly round scheduled; the tasks of before removed ([productIds]: every product, for their old tasks). */
     fun ensureScheduled(context: Context, productIds: List<Long>) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val again = prefs.getInt("version", 0) != VERSION
         val work = WorkManager.getInstance(context)
         work.cancelUniqueWork(OLD_WORK)
-        val policy = if (again) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP
-        productIds.forEach { schedule(context, it, policy) }
+        if (again) productIds.forEach { work.cancelUniqueWork(productWork(it)) }
+        scheduleNight(context, if (again) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP)
         if (again) prefs.edit { putInt("version", VERSION) }
     }
 
-    /** A new product: its own nightly check. */
-    fun schedule(context: Context, productId: Long, policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.KEEP) {
+    /** A new product: the nightly round checks it (scheduled when it wasn't yet). */
+    fun schedule(context: Context, @Suppress("UNUSED_PARAMETER") productId: Long) = scheduleNight(context, ExistingPeriodicWorkPolicy.KEEP)
+
+    /** A deleted product: the round passes it by; an old task of its own, from before, is removed. */
+    fun cancel(context: Context, productId: Long) {
+        WorkManager.getInstance(context).cancelUniqueWork(productWork(productId))
+    }
+
+    private fun scheduleNight(context: Context, policy: ExistingPeriodicWorkPolicy) {
+        val seed = context.getSharedPreferences("install", Context.MODE_PRIVATE).getString("id", null) ?: "franxit"
         val now = LocalDateTime.now()
-        var next = now.toLocalDate().atTime(timeOf(productId))
+        var next = now.toLocalDate().atTime(nightTime(seed))
         if (!next.isAfter(now)) next = next.plusDays(1)
-        val request = PeriodicWorkRequestBuilder<ProductCheckWorker>(1, TimeUnit.DAYS)
-            .setInputData(workDataOf(ProductCheckWorker.PRODUCT to productId))
+        val request = PeriodicWorkRequestBuilder<NightWorker>(1, TimeUnit.DAYS)
             .setInitialDelay(Duration.between(now, next).toMillis(), TimeUnit.MILLISECONDS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(workName(productId), policy, request)
-    }
-
-    /** A deleted product: no more nightly check. */
-    fun cancel(context: Context, productId: Long) {
-        WorkManager.getInstance(context).cancelUniqueWork(workName(productId))
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(NIGHT_WORK, policy, request)
     }
 }

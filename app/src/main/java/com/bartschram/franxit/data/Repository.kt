@@ -1130,6 +1130,67 @@ class Repository private constructor(context: Context) {
         }
     }
 
+    /** How the nightly round went: products due, checked, failed for want of a connection, not started in time. */
+    data class NightRound(val due: Int, val checked: Int, val noConnection: Int, val notStarted: Int)
+
+    /**
+     * The nightly round (NightWorker): the products due by how recently you used the app (UpdatePolicy) and not checked
+     * in the last hours, those with a price alert first, [PARALLEL_CHECKS] at a time, as the night's checks (longer
+     * times, a failed connection not shown). New ones are started only within [NIGHT_ROUND_MS], Android's time for a
+     * task: what's left is for the next try or for when you open the app. [first]: the round's first try that night,
+     * which is counted in the stats.
+     */
+    suspend fun checkNight(first: Boolean = true): NightRound = withContext(Dispatchers.IO) {
+        val start = System.currentTimeMillis()
+        val now = java.time.Instant.ofEpochMilli(start)
+        // The phone's one user follows them all: their last use decides (never set by this background check itself).
+        val frequency = UpdatePolicy.forProduct(listOf(Activity.lastActiveForSchedule(appContext, now)), now)
+        val all = db.products()
+        val decided = all.map { p ->
+            val checked = p.lastChecked?.let(java.time.Instant::ofEpochMilli)
+            val failed = p.lastError != null
+            p to (UpdatePolicy.shouldCheck(UpdatePolicy.Trigger.SCHEDULED, frequency, checked, failed, now) &&
+                !UpdatePolicy.isFresh(checked, failed, now))
+        }
+        val due = decided.filter { it.second }.map { it.first }
+            // Price alerts first: they're what you'd miss.
+            .sortedWith(compareBy<Product> { it.targetPrice == null }.thenBy { it.lastChecked ?: 0L })
+        if (first && frequency != null) {
+            val summary = UpdatePolicy.summarize(decided.map { frequency to it.second })
+            android.util.Log.i("FranxitUpdates", "${java.time.LocalDate.now()} $summary")
+        }
+        com.bartschram.franxit.work.NightLog.started(appContext, start, due.size)
+        val checked = AtomicInteger()
+        val noConnection = AtomicInteger()
+        val notStarted = AtomicInteger()
+        checkLock.withLock {
+            val gate = Semaphore(PARALLEL_CHECKS)
+            coroutineScope {
+                due.map { product ->
+                    async {
+                        gate.withPermit {
+                            // Android stops a task after ten minutes: nothing new near the end.
+                            if (System.currentTimeMillis() - start > NIGHT_ROUND_MS) {
+                                notStarted.incrementAndGet()
+                            } else {
+                                val result = runCatching { check(product, LOOKUPS_ALL, background = true) }
+                                val message = result.exceptionOrNull()?.message.orEmpty()
+                                if (result.isSuccess) checked.incrementAndGet()
+                                else if (message.startsWith("No internet connection") || (message.startsWith("Connection") && "lost" in message)) {
+                                    noConnection.incrementAndGet()
+                                }
+                            }
+                            Unit
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        changed()
+        com.bartschram.franxit.work.NightLog.ended(appContext, System.currentTimeMillis(), checked.get(), noConnection.get())
+        NightRound(due.size, checked.get(), noConnection.get(), notStarted.get())
+    }
+
     suspend fun checkAll(only: (Product) -> Boolean = { true }): CheckSummary = withContext(Dispatchers.IO) {
         checkLock.withLock {
             val products = db.products().filter(only)
@@ -1403,6 +1464,9 @@ class Repository private constructor(context: Context) {
 
     companion object {
         private const val PARALLEL_CHECKS = 4
+
+        /** The nightly round starts new checks only this long: Android stops a task after ten minutes. */
+        private const val NIGHT_ROUND_MS = 7 * 60_000L
 
         /**
          * The most products tracked at once, on a phone: each costs searches every week and time at every refresh.

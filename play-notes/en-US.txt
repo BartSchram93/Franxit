@@ -1,1 +1,2 @@
-• Correct price with VAT, also for food (lower VAT rate)
+• More reliable nightly check: all products in one round, price alerts first
+• Tip to turn off battery saving for Franxit, so alerts also come at night

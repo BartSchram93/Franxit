@@ -151,6 +151,8 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
     var discounts by remember { mutableStateOf(Discounts.load(context)) }
     var showDiscounts by rememberSaveable { mutableStateOf(false) }
     var showLanguage by rememberSaveable { mutableStateOf(false) }
+    // After setting a price alert, while Android limits Franxit in the background: ask to lift it (see Battery).
+    var askBattery by rememberSaveable { mutableStateOf(false) }
     val shoppingKey = remember { ShoppingSettings.enabled() }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
@@ -310,7 +312,11 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
                     photoVersion++
                 }
             },
-            onSetTarget = { price -> if (price != null) Analytics.track("price_alert_set"); scope.launch { repo.setTarget(selected.id, price) } },
+            onSetTarget = { price ->
+                if (price != null) Analytics.track("price_alert_set")
+                scope.launch { repo.setTarget(selected.id, price) }
+                if (price != null && com.bartschram.franxit.data.Battery.shouldAsk(context)) askBattery = true
+            },
             onSetNotify = { on ->
                 scope.launch { repo.setNotify(selected.id, on) }
                 if (on) askForNotifications()
@@ -364,12 +370,17 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
                     if (price != null && !product.notify) repo.setNotify(product.id, true)
                 }
                 if (price != null) askForNotifications()
+                if (price != null && com.bartschram.franxit.data.Battery.shouldAsk(context)) askBattery = true
             },
             discounts = discounts,
             onDiscounts = { showDiscounts = true },
             onLanguage = { showLanguage = true },
             notificationsOn = notificationsOn,
             onTurnOnNotifications = { turnOnNotifications() },
+            // Why prices weren't checked at night, from the last nightly round (NightLog).
+            staleReason = remember(products, notificationsOn) { nightReason(context) },
+            onBattery = if (remember(products, notificationsOn) { com.bartschram.franxit.data.Battery.unrestricted(context) }) null
+                else ({ com.bartschram.franxit.data.Battery.openSettings(context) }),
             showTips = showTips,
             photoVersion = photoVersion,
             onTipsSeen = { showTips = false; prefs.edit { putBoolean("tips_seen", true) } },
@@ -386,6 +397,30 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
             preview = { repo.preview(it) },
             onTrack = { name -> sharedProduct.value = null; add(shared.url, "shared_link", name) },
             onDismiss = { sharedProduct.value = null },
+        )
+    }
+
+    if (askBattery) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { askBattery = false; com.bartschram.franxit.data.Battery.asked(context) },
+            title = { androidx.compose.material3.Text(t("Price alerts at night too")) },
+            text = {
+                androidx.compose.material3.Text(
+                    t("Android limits apps you don't open every day. Set Franxit's battery to \"Unrestricted\", so prices are checked and alerts sent at night."),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    askBattery = false
+                    com.bartschram.franxit.data.Battery.asked(context)
+                    com.bartschram.franxit.data.Battery.openSettings(context)
+                }) { androidx.compose.material3.Text(t("Settings")) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { askBattery = false; com.bartschram.franxit.data.Battery.asked(context) }) {
+                    androidx.compose.material3.Text(t("Later"))
+                }
+            },
         )
     }
 
@@ -415,5 +450,19 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
             },
             onDismiss = { showDiscounts = false },
         )
+    }
+}
+
+/**
+ * Why prices weren't checked at night, from the last nightly round: Android didn't start it (its battery limits), or
+ * there was no internet. Null when it can't be told (the general warning is shown then).
+ */
+private fun nightReason(context: Context): String? {
+    val round = com.bartschram.franxit.work.NightLog.last(context)
+    val dayAgo = System.currentTimeMillis() - 30L * 60 * 60 * 1000
+    return when {
+        round == null || round.started < dayAgo -> t("Android didn't start the nightly check")
+        round.noConnection > 0 -> t("No internet during the nightly check")
+        else -> null
     }
 }
