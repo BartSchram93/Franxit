@@ -403,10 +403,10 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
     if (askBattery) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { askBattery = false; com.bartschram.franxit.data.Battery.asked(context) },
-            title = { androidx.compose.material3.Text(t("Price alerts at night too")) },
+            title = { androidx.compose.material3.Text(t("Price alerts without opening the app")) },
             text = {
                 androidx.compose.material3.Text(
-                    t("Android limits apps you don't open every day. Set Franxit's battery to \"Unrestricted\", so prices are checked and alerts sent at night."),
+                    t("Android limits apps you don't open every day. Set Franxit's battery to \"Unrestricted\", so prices are checked every day and you're told when a price drops, even when you don't open the app."),
                 )
             },
             confirmButton = {

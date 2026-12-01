@@ -1,2 +1,2 @@
-• Vérification de nuit plus fiable : tous les produits en une fois, alertes de prix d'abord
-• Conseil pour désactiver l'économie de batterie pour Franxit, pour recevoir les alertes la nuit
+• Vérification quotidienne plus fiable : tous les produits en une fois, alertes de prix d'abord
+• Conseil pour désactiver l'économie de batterie pour Franxit, pour que les prix soient vérifiés même sans ouvrir l'appli
