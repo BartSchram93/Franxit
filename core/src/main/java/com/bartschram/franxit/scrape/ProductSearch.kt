@@ -97,6 +97,8 @@ object ProductSearch {
             // ... or by its first folder on a site that isn't Belgian ("asus.com/us/…").
             !host.endsWith(".be") && path.trim('/').substringBefore('/').lowercase() in OTHER_COUNTRIES -> null
             hasBelgianSite(host) -> null
+            // A telecom operator's page: its price goes with a subscription.
+            com.bartschram.franxit.data.Shops.isTelecomOperator(host) -> null
             NOT_A_PRODUCT.containsMatchIn(path) || path.lowercase().endsWith(".pdf") -> null
             !namesOneProduct(path) -> null
             // A name of one word ("Console" at Game Shock) is a category's, not a product's.

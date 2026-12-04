@@ -74,4 +74,21 @@ object Shops {
         if (trimmed.isNotEmpty() && trimmed.none { it.isUpperCase() }) return trimmed.replaceFirstChar { it.uppercase() }
         return trimmed
     }
+
+    /**
+     * Telecom operators (Telenet, Proximus, BASE, Orange, …): the prices of their phones and TVs go with a subscription
+     * (Telenet's iPhone 17 at € 779 "with internet or an extra mobile subscription"), so they're no shop to compare.
+     * By the words of a shop's name or site ("Telenet", "www2.telenet.be", "Mobile Vikings").
+     */
+    fun isTelecomOperator(shop: String): Boolean {
+        val words = shop.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        return words.any { it in TELECOM } || words.zipWithNext().any { (a, b) -> a + b in TELECOM }
+    }
+
+    private val TELECOM = setOf(
+        // Belgium
+        "proximus", "telenet", "base", "orange", "scarlet", "voo", "mobilevikings", "yoin", "digi", "lycamobile", "lebara",
+        // The Netherlands
+        "kpn", "vodafone", "odido", "tmobile", "simyo",
+    )
 }

@@ -21,7 +21,16 @@ object ShopPrices {
      * - Then per shop: a price two sources agree on wins, else Google Shopping, then Shoparize, then [own]
      *   (see Offers.pick). Sold-out shops aren't shown, unless every shop is sold out.
      */
-    fun combine(own: List<ShopOffer>, google: List<ShopOffer>, shoparize: List<ShopOffer>, googleProduct: Boolean): List<ShopOffer> {
+    fun combine(own: List<ShopOffer>, google: List<ShopOffer>, shoparize: List<ShopOffer>, googleProduct: Boolean): List<ShopOffer> =
+        combineShops(
+            // Telecom operators' prices go with a subscription: no shop to compare (see Shops.isTelecomOperator).
+            own.filterNot { Shops.isTelecomOperator(it.seller) },
+            google.filterNot { Shops.isTelecomOperator(it.seller) },
+            shoparize.filterNot { Shops.isTelecomOperator(it.seller) },
+            googleProduct,
+        )
+
+    private fun combineShops(own: List<ShopOffer>, google: List<ShopOffer>, shoparize: List<ShopOffer>, googleProduct: Boolean): List<ShopOffer> {
         val ownCheapest = own.minOfOrNull { it.price }
         val ownDearest = own.maxOfOrNull { it.price }
         val plausible = { offer: ShopOffer ->

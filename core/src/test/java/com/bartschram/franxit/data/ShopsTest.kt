@@ -7,6 +7,22 @@ import org.junit.Test
 class ShopsTest {
 
     @Test
+    fun telecomOperatorsAreNoShopsToCompare() {
+        // Their phones' prices go with a subscription (Telenet's iPhone 17 at € 779 "with internet").
+        for (op in listOf("Telenet", "www2.telenet.be", "Proximus", "BASE", "Orange Belgium", "Scarlet", "Mobile Vikings", "KPN", "vodafone.nl"))
+            assertTrue(op, Shops.isTelecomOperator(op))
+        for (shop in listOf("Coolblue.be", "Bol.com", "123telecomshop.nl", "Gomibo.be", "Dutch Plaza", "Basecamp Outdoor", "Digitec"))
+            assertTrue(shop, !Shops.isTelecomOperator(shop))
+        val combined = ShopPrices.combine(
+            listOf(ShopOffer("Telenet", 779.0, true)),
+            listOf(ShopOffer("Bol.com", 949.0, true), ShopOffer("Proximus", 499.0, true)),
+            listOf(ShopOffer("Coolblue.be", 1079.0, null)),
+            googleProduct = false,
+        )
+        assertEquals(listOf("Bol.com", "Coolblue.be"), combined.map { it.seller }.sorted())
+    }
+
+    @Test
     fun conradElectronicIsConradBe() {
         // Google Shopping's "Conrad Electronic" links to conrad.nl, at business prices without VAT (€ 64,45 for
         // € 77,99): the same shop as Conrad.be, read at its Belgian site.
