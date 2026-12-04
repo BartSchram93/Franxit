@@ -136,7 +136,7 @@ internal val DUTCH_TEXTS: Map<String, String> = mapOf(
     "Checking" to "Controleren",
     "Top price" to "Topprijs",
     "Good price" to "Goede prijs",
-    "Fair price" to "Oké prijs",
+    "Fair price" to "Faire prijs",
     "High price" to "Hoge prijs",
     "No data" to "Geen data",
     "Buy now" to "Nu kopen",
