@@ -29,18 +29,21 @@ class DemoScreenshots {
 
     /** (what the user types, a pattern the right result's title must match) */
     private val products = listOf(
+        "iPhone 17 256GB" to ".*iphone 17.*",
         "AirPods Pro 3" to ".*airpods pro 3.*",
-        "Philips Airfryer XXL" to ".*airfryer.*",
+        "Samsung Galaxy S25" to ".*galaxy s25.*",
         "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
         "Nintendo Switch 2" to ".*switch 2.*",
         "Dyson V15 Detect" to ".*v15.*",
-        "Samsung Galaxy S25" to ".*galaxy s25.*",
+        "Philips Airfryer XXL" to ".*airfryer.*",
     )
 
     // One language per run ("ENGLISH", "DUTCH" or "FRENCH"): the app is set to it, and these are the words it shows.
     private val language = InstrumentationRegistry.getArguments().getString("lang") ?: "DUTCH"
     private val TRACK = mapOf("ENGLISH" to "Track a product", "DUTCH" to "Product volgen", "FRENCH" to "Suivre un produit").getValue(language)
     private val TYPICAL = mapOf("ENGLISH" to "Typical", "DUTCH" to "Gebruikelijk", "FRENCH" to "Habituel").getValue(language)
+    /** The best advice ("Top price"): its product gives the advice screenshots, when one has it. */
+    private val TOP = mapOf("ENGLISH" to "Top price", "DUTCH" to "Topprijs", "FRENCH" to "Top prix").getValue(language)
     private val GOT_IT = mapOf("ENGLISH" to "Got it", "DUTCH" to "Begrepen", "FRENCH" to "Compris").getValue(language)
 
     private fun startEmpty() {
@@ -130,6 +133,7 @@ class DemoScreenshots {
 
         var tracked = 0
         var withAdvice = false
+        var topAdvice = false
         products.forEach { (query, word) ->
             // Search like a user: tap +, type, press Enter, wait for the results (each shown once its page is read).
             (await(By.desc(TRACK), 60_000) ?: run { debug("plus-$word"); error("No + button") }).click()
@@ -161,8 +165,11 @@ class DemoScreenshots {
             // comparison site's): the first product that has one gives the advice and details screenshots.
             result.click()
             val history = hasHistory()
-            if (history && !withAdvice) {
+            // The first product with an advice, replaced by one with the best advice ("Top price") when one comes.
+            val top = history && runCatching { device.hasObject(By.text(TOP)) }.getOrDefault(false)
+            if (history && (!withAdvice || (top && !topAdvice))) {
                 withAdvice = true
+                topAdvice = top
                 shot("3-advice")
                 scrollDown()
                 scrollDown()
@@ -172,7 +179,7 @@ class DemoScreenshots {
         }
         Thread.sleep(10_000) // the last photos are still coming in
         shot("2-overview")
-        check(tracked >= 4) { "Only $tracked products could be tracked" }
+        check(tracked >= 5) { "Only $tracked products could be tracked" }
         check(withAdvice) { "No product with a price history for the advice" }
     }
 }
