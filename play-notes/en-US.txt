@@ -1,2 +1,3 @@
-• Advice in other words: Top price, Good price, Fair price, High price, No data
+• Advice in other words: Top price, Good price, Normal price, High price, No data
 • Chart shown once there is enough price history
+• Telecom operators (Telenet, Proximus, …) no longer among the shops: their prices come with a subscription

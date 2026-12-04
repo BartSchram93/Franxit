@@ -1,2 +1,3 @@
-• Conseil en d'autres mots : Top prix, Bon prix, Prix correct, Prix élevé, Aucune donnée
+• Conseil en d'autres mots : Top prix, Bon prix, Prix normal, Prix élevé, Aucune donnée
 • Graphique affiché dès qu'il y a assez d'historique
+• Les opérateurs télécom (Telenet, Proximus, …) ne sont plus parmi les magasins : leurs prix vont avec un abonnement

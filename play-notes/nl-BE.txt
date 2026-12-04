@@ -1,2 +1,3 @@
-• Advies in andere woorden: Topprijs, Goede prijs, Faire prijs, Hoge prijs, Geen data
+• Advies in andere woorden: Topprijs, Goede prijs, Normale prijs, Hoge prijs, Geen data
 • Grafiek pas zichtbaar als er genoeg prijsgeschiedenis is
+• Telecomoperatoren (Telenet, Proximus, …) niet meer bij de winkels: hun prijzen gelden met een abonnement
