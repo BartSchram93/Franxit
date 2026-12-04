@@ -29,12 +29,12 @@ class DemoScreenshots {
 
     /** (what the user types, a pattern the right result's title must match) */
     private val products = listOf(
-        "PlayStation 5 Pro" to ".*playstation 5.*",
         "AirPods Pro 3" to ".*airpods pro 3.*",
-        "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
-        "Dyson V15 Detect" to ".*v15.*",
         "Philips Airfryer XXL" to ".*airfryer.*",
+        "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
         "Nintendo Switch 2" to ".*switch 2.*",
+        "Dyson V15 Detect" to ".*v15.*",
+        "Samsung Galaxy S25" to ".*galaxy s25.*",
     )
 
     // One language per run ("ENGLISH", "DUTCH" or "FRENCH"): the app is set to it, and these are the words it shows.
@@ -90,6 +90,25 @@ class DemoScreenshots {
     private fun scrollDown() =
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 30)
 
+    private fun scrollUp() =
+        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 3 / 4, 30)
+
+    /**
+     * Whether the product just opened has a price history (its advice and chart show): "Typical" under the chart, at
+     * the bottom of the page, out of view until scrolled to. Looked for while its first check runs, then back on top.
+     */
+    private fun hasHistory(): Boolean {
+        val end = System.currentTimeMillis() + 150_000
+        var found = false
+        while (!found && System.currentTimeMillis() < end) {
+            Thread.sleep(8_000)
+            repeat(3) { scrollDown() }
+            found = runCatching { device.hasObject(By.textContains(TYPICAL)) }.getOrDefault(false)
+            repeat(4) { scrollUp() }
+        }
+        return found
+    }
+
     private fun backToList() {
         repeat(3) { if (device.findObject(By.desc(TRACK)) == null) device.pressBack() }
         await(By.desc(TRACK), 60_000)
@@ -138,7 +157,7 @@ class DemoScreenshots {
             // Tap the result: the app tracks it and opens it. The advice and chart need a price history (the
             // comparison site's): the first product that has one gives the advice and details screenshots.
             result.click()
-            val history = await(By.textContains(TYPICAL), 150_000) != null
+            val history = hasHistory()
             if (history && !withAdvice) {
                 withAdvice = true
                 shot("3-advice")
