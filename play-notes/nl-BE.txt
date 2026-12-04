@@ -1,1 +1,2 @@
 • Advies in andere woorden: Topprijs, Goede prijs, Kan lager, Hoge prijs, Te vroeg
+• Grafiek pas zichtbaar als er genoeg prijsgeschiedenis is

@@ -366,7 +366,8 @@ fun DetailScreen(
 
             ShopsToday(product, discounts, confirmed, found) { seller -> shopLink(seller) }
 
-            if (product.history.isNotEmpty() || product.siteHistory.isNotEmpty()) {
+            // The chart only with enough history for an advice: a few days of one price say nothing yet.
+            if ((product.history.isNotEmpty() || product.siteHistory.isNotEmpty()) && advice.verdict != Verdict.INSUFFICIENT_DATA) {
                 Spacer(Modifier.height(28.dp))
                 // Prices the advice treats as data errors (another pack in the site's history) leave a gap in the
                 // chart, so the chart and "Lowest" agree.

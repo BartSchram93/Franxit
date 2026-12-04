@@ -136,7 +136,7 @@ internal val FRENCH_TEXTS: Map<String, String> = mapOf(
     "Checking" to "Vérification",
     "Top price" to "Top prix",
     "Good price" to "Bon prix",
-    "Could be lower" to "Peut baisser",
+    "Fair price" to "Prix correct",
     "High price" to "Prix élevé",
     "Too early" to "Trop tôt",
     "Buy now" to "Acheter maintenant",
