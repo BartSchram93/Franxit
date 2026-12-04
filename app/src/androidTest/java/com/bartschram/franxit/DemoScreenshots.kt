@@ -83,8 +83,10 @@ class DemoScreenshots {
 
     /** For when a step fails: what the screen looked like. */
     private fun debug(name: String) {
-        runCatching { shot("debug-$name") }
-        runCatching { device.dumpWindowHierarchy(File(out, "debug-$name.xml")) }
+        // A file name the upload takes: letters and digits only (a pattern's ".*" isn't).
+        val safe = name.replace(Regex("[^A-Za-z0-9-]+"), "_")
+        runCatching { shot("debug-$safe") }
+        runCatching { device.dumpWindowHierarchy(File(out, "debug-$safe.xml")) }
     }
 
     private fun scrollDown() =
