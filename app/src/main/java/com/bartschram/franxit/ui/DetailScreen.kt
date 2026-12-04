@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,8 +58,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import com.bartschram.franxit.data.TrustedShops
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Box
@@ -125,10 +122,6 @@ fun DetailScreen(
     onSetNotify: (Boolean) -> Unit,
     discounts: Map<String, Double>,
     shopLink: suspend (seller: String?) -> String?,
-    /** How a shop's price was checked (ShopCheck.Status), shown under it; null when not known. */
-    shopStatus: (seller: String) -> String? = { null },
-    /** What happened to a shop at the last check, for finding out why its price wasn't checked (held down). */
-    shopNote: (seller: String) -> String? = { null },
     /** "Also search Google Shopping": null when it doesn't apply (no key, or a Google Shopping product). */
     googleAuto: Boolean = false,
     photoChoice: Photos.Choice = Photos.Choice.SITE,
@@ -140,10 +133,6 @@ fun DetailScreen(
     confirmed: Map<String, Double?>? = null,
     /** While it's being checked: the shops whose page is found so far (the others aren't listed yet). */
     found: Set<String>? = null,
-    /** How long each step of the last check took (label, milliseconds): shown when the price is held down. */
-    checkSteps: () -> List<Pair<String, Long>> = { emptyList() },
-    /** The shops the last check left out, with why: shown with the steps. */
-    leftOut: () -> List<Pair<String, String>> = { emptyList() },
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -233,55 +222,11 @@ fun DetailScreen(
             if (latest != null) Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) {
                 // Grey until the cheapest shop's own page confirms it.
                 val cheapestSure = confirmed == null || Offers.cheapest(product.offers)?.let { TrustedShops.key(it.seller) in confirmed } != false
-                // Held down: how long each step of the last check took, to see what makes a check slow.
-                var showSteps by remember { mutableStateOf<List<Pair<String, Long>>?>(null) }
-                var shopsLeftOut by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
                 // No price before it's certain: it shows once the shop's page confirms it, when it stops being grey.
                 Text(
                     if (cheapestSure) latest.price.euro() else UNSURE_PRICE, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.alpha(sureAlpha(cheapestSure)).pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { shopsLeftOut = leftOut(); showSteps = checkSteps() })
-                    },
+                    modifier = Modifier.alpha(sureAlpha(cheapestSure)),
                 )
-                showSteps?.let { list ->
-                    AlertDialog(
-                        onDismissRequest = { showSteps = null },
-                        title = { Text("Last check") },
-                        text = {
-                            Column(Modifier.verticalScroll(rememberScrollState())) {
-                                if (list.isEmpty()) Text("Not checked since this was added.", style = MaterialTheme.typography.bodySmall)
-                                list.forEach { (label, ms) ->
-                                    Row(Modifier.fillMaxWidth()) {
-                                        Text(
-                                            label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
-                                            fontWeight = if (label == "Total") FontWeight.SemiBold else null,
-                                        )
-                                        androidx.compose.material3.Text(
-                                            String.format(L10n.locale, "%.1f s", ms / 1000.0),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = if (label == "Total") FontWeight.SemiBold else null,
-                                        )
-                                    }
-                                }
-                                if (shopsLeftOut.isNotEmpty()) {
-                                    Spacer(Modifier.height(14.dp))
-                                    Text("Not shown", style = MaterialTheme.typography.titleSmall)
-                                    shopsLeftOut.forEach { (shop, why) ->
-                                        Spacer(Modifier.height(6.dp))
-                                        androidx.compose.material3.Text(Shops.name(shop), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                                        // The reason in the app's language; the note under it as the check wrote it.
-                                        androidx.compose.material3.Text(
-                                            why.lines().mapIndexed { i, line -> if (i == 0) t(line) else line }.joinToString("\n"),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        confirmButton = { TextButton(onClick = { showSteps = null }) { androidx.compose.material3.Text("OK") } },
-                    )
-                }
                 // The shop is on the Buy button and in Shops today; only say what those don't.
                 if (latest.inStock == false) {
                     Spacer(Modifier.height(4.dp))
@@ -419,7 +364,7 @@ fun DetailScreen(
                 }
             }
 
-            ShopsToday(product, discounts, shopStatus, shopNote, confirmed, found) { seller -> shopLink(seller) }
+            ShopsToday(product, discounts, confirmed, found) { seller -> shopLink(seller) }
 
             if (product.history.isNotEmpty() || product.siteHistory.isNotEmpty()) {
                 Spacer(Modifier.height(28.dp))
@@ -574,22 +519,10 @@ private fun filter(history: List<PricePoint>, span: Span): List<PricePoint> {
 private fun ShopsToday(
     product: Product,
     discounts: Map<String, Double>,
-    shopStatus: (String) -> String?,
-    shopNote: (String) -> String?,
     confirmed: Map<String, Double?>?,
     found: Set<String>?,
     shopLink: suspend (String) -> String?,
 ) {
-    // Held down: what happened to that shop at the last check.
-    var note by remember { mutableStateOf<Pair<String, String>?>(null) }
-    note?.let { (shop, text) ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { note = null },
-            title = { androidx.compose.material3.Text(shop) },
-            text = { androidx.compose.material3.Text(text, style = MaterialTheme.typography.bodySmall) },
-            confirmButton = { TextButton(onClick = { note = null }) { androidx.compose.material3.Text("OK") } },
-        )
-    }
     // Cheapest for you first: with a shop discount that can differ from the shops' own order.
     val all = remember(product.offers, discounts) {
         // The same order as the Buy button's choice (Offers.best): at the same price, by name.
@@ -599,7 +532,6 @@ private fun ShopsToday(
     }
     // While it's being checked: only the shops whose page is found, each one as it is (its price once it's read).
     val offers = if (found == null) all else all.filter { TrustedShops.key(it.seller).let { k -> k in found || confirmed?.containsKey(k) == true } }
-    // Also one shop: its row says where the price comes from, and holding it down why (Fnac alone at € 2.004,95).
     if (offers.isEmpty()) return
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -623,10 +555,7 @@ private fun ShopsToday(
         Row(
             Modifier
                 .fillMaxWidth()
-                .combinedClickable(
-                    enabled = opening == null,
-                    onLongClick = { note = Shops.name(offer.seller) to (shopNote(offer.seller) ?: "Not checked at the shop yet.") },
-                ) {
+                .clickable(enabled = opening == null) {
                     opening = offer.seller
                     scope.launch {
                         try {

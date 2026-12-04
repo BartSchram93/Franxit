@@ -323,14 +323,10 @@ private fun App(sharedUrl: MutableState<String?>, openProductId: MutableState<Lo
             },
             discounts = discounts,
             shopLink = { seller -> repo.shopLink(selected, seller) },
-            shopStatus = { seller -> com.bartschram.franxit.data.ShoppingSettings.shopStatus(context, selected.id, seller) },
-            shopNote = { seller -> com.bartschram.franxit.data.ShoppingSettings.shopNote(context, selected.id, seller) },
             googleAuto = shoppingKey && GoogleShopping.queryOf(selected.url) == null &&
                 mergeSameShop(selected.offers).size <= 3,
             confirmed = confirmed[selected.id],
             found = found[selected.id],
-            checkSteps = { com.bartschram.franxit.data.ShoppingSettings.checkSteps(context, selected.id) },
-            leftOut = { com.bartschram.franxit.data.ShoppingSettings.leftOut(context, selected.id) },
         )
     } else {
         ListScreen(
