@@ -198,11 +198,11 @@ internal fun verdictColor(verdict: Verdict): Color = color(verdict)
 
 /** The verdict in one word or two, for the Overview. */
 internal fun shortTitle(verdict: Verdict) = when (verdict) {
-    Verdict.BUY_NOW -> "Buy now"
-    Verdict.CONSIDER_BUYING -> "Consider"
-    Verdict.WAIT -> "Wait"
-    Verdict.WAIT_EXPENSIVE -> "Skip it"
-    Verdict.INSUFFICIENT_DATA -> "No advice yet"
+    Verdict.BUY_NOW -> "Top price"
+    Verdict.CONSIDER_BUYING -> "Good price"
+    Verdict.WAIT -> "Could be lower"
+    Verdict.WAIT_EXPENSIVE -> "High price"
+    Verdict.INSUFFICIENT_DATA -> "Too early"
 }
 
 private fun color(verdict: Verdict): Color = when (verdict) {
@@ -214,11 +214,11 @@ private fun color(verdict: Verdict): Color = when (verdict) {
 }
 
 private fun title(verdict: Verdict) = when (verdict) {
-    Verdict.BUY_NOW -> t("Buy now")
-    Verdict.CONSIDER_BUYING -> t("Consider buying")
-    Verdict.WAIT -> t("Wait")
-    Verdict.WAIT_EXPENSIVE -> t("Skip it")
-    Verdict.INSUFFICIENT_DATA -> t("Insufficient data")
+    Verdict.BUY_NOW -> t("Top price")
+    Verdict.CONSIDER_BUYING -> t("Good price")
+    Verdict.WAIT -> t("Could be lower")
+    Verdict.WAIT_EXPENSIVE -> t("High price")
+    Verdict.INSUFFICIENT_DATA -> t("Too early")
 }
 
 private fun subtitle(verdict: Verdict) = when (verdict) {

@@ -615,8 +615,8 @@ private fun Tips(onDone: (() -> Unit)?) {
 }
 
 /**
- * The Buy or wait advice in a word, under the price: only "Buy now" in green, the rest grey with a
- * coloured dot, so the list stays calm. Without enough history it says "No advice yet", in grey.
+ * The advice in a word or two, under the price: only "Top price" in green, the rest grey with a
+ * coloured dot, so the list stays calm. Without enough history it says "Too early", in grey.
  */
 @Composable
 private fun VerdictLabel(product: Product) {
