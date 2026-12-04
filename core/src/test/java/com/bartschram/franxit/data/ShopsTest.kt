@@ -9,7 +9,7 @@ class ShopsTest {
     @Test
     fun telecomOperatorsAreNoShopsToCompare() {
         // Their phones' prices go with a subscription (Telenet's iPhone 17 at € 779 "with internet").
-        for (op in listOf("Telenet", "www2.telenet.be", "Proximus", "BASE", "Orange Belgium", "Scarlet", "Mobile Vikings", "KPN", "vodafone.nl", "Telecom.mediamarkt.be"))
+        for (op in listOf("Telenet", "www2.telenet.be", "Proximus", "BASE", "Orange Belgium", "Scarlet", "Mobile Vikings", "KPN", "vodafone.nl", "Telecom.mediamarkt.be", "Telenetshop.auva.be", "proximusshop.be"))
             assertTrue(op, Shops.isTelecomOperator(op))
         for (shop in listOf("Coolblue.be", "Bol.com", "123telecomshop.nl", "Gomibo.be", "Dutch Plaza", "Basecamp Outdoor", "Digitec"))
             assertTrue(shop, !Shops.isTelecomOperator(shop))

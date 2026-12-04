@@ -82,8 +82,13 @@ object Shops {
      */
     fun isTelecomOperator(shop: String): Boolean {
         val words = shop.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
-        return words.any { it in TELECOM } || words.zipWithNext().any { (a, b) -> a + b in TELECOM }
+        return words.any { it in TELECOM } || words.zipWithNext().any { (a, b) -> a + b in TELECOM } ||
+            // Their own shops by another name ("telenetshop.auva.be", "proximusshop"): the longer names inside a word too.
+            words.any { w -> TELECOM_IN_WORDS.any { it in w } }
     }
+
+    /** Operators' names long and particular enough to count inside a word. */
+    private val TELECOM_IN_WORDS = setOf("proximus", "telenet", "mobilevikings", "lycamobile", "vodafone", "scarlet")
 
     private val TELECOM = setOf(
         // Belgium
