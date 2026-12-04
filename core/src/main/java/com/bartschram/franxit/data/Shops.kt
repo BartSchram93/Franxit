@@ -90,5 +90,7 @@ object Shops {
         "proximus", "telenet", "base", "orange", "scarlet", "voo", "mobilevikings", "yoin", "digi", "lycamobile", "lebara",
         // The Netherlands
         "kpn", "vodafone", "odido", "tmobile", "simyo",
+        // A shop's own telecom shop, with subscriptions (telecom.mediamarkt.be: a Galaxy S25 at € 9), and "Hey Telecom".
+        "telecom",
     )
 }

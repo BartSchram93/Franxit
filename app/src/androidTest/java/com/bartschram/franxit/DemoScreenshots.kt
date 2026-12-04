@@ -98,7 +98,8 @@ class DemoScreenshots {
      * the bottom of the page, out of view until scrolled to. Looked for while its first check runs, then back on top.
      */
     private fun hasHistory(): Boolean {
-        val end = System.currentTimeMillis() + 150_000
+        // A new product's first check, with its history from the comparison site: a few minutes on a slow emulator.
+        val end = System.currentTimeMillis() + 240_000
         var found = false
         while (!found && System.currentTimeMillis() < end) {
             Thread.sleep(8_000)

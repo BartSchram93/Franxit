@@ -144,8 +144,11 @@ fun DetailScreen(
     val host = runCatching { URI(product.url).host.removePrefix("www.") }.getOrDefault("")
     // Several shops to choose from: vergelijk.be, a Google Shopping search, or a shop's own page with
     // Google Shopping's shops added (then the Buy button goes where it's cheapest for you, too).
+    // The Buy button opens the shop on top of the list: also when the only shop listed isn't the one the product was
+    // added from (it said "Open triplejonline.nl" above Coolblue.be alone).
     val comparisonSite = host.endsWith("vergelijk.be") || GoogleShopping.queryOf(product.url) != null ||
-        product.offers.map { Shops.name(it.seller).lowercase() }.distinct().size > 1
+        product.offers.map { Shops.name(it.seller).lowercase() }.distinct().size > 1 ||
+        product.offers.any { !TrustedShops.same(it.seller, host) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
