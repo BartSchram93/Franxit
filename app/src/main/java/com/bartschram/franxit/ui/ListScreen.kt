@@ -616,7 +616,7 @@ private fun Tips(onDone: (() -> Unit)?) {
 
 /**
  * The advice in a word or two, under the price: only "Top price" in green, the rest grey with a
- * coloured dot, so the list stays calm. Without enough history it says "Too early", in grey.
+ * coloured dot, so the list stays calm. Without enough history it says "No data", in grey.
  */
 @Composable
 private fun VerdictLabel(product: Product) {
