@@ -5,6 +5,12 @@ name: Site screenshots
 
 on:
   workflow_dispatch:
+  # Also when the screenshots themselves change on the working branch (a manual run needs the workflow on main).
+  push:
+    branches: [claude/zealous-franklin-t9kp32]
+    paths:
+      - .github/workflows/site-screens.yml
+      - app/src/androidTest/**
 
 permissions:
   contents: write
