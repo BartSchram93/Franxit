@@ -69,6 +69,8 @@ jobs:
           cp -r shots /tmp/shots
           git checkout --orphan screenshots-out
           git rm -rf -q . || true
+          # Only the screenshots: not the build's own files left in the folder.
+          git clean -fdxq
           cp -r /tmp/shots/. .
           git add .
           git commit -q -m "Screenshots from run ${{ github.run_number }}"
