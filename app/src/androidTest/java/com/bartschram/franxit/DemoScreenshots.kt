@@ -9,7 +9,6 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
-import com.bartschram.franxit.data.Db
 import org.junit.Test
 import java.io.File
 import java.time.LocalDate
@@ -46,13 +45,12 @@ class DemoScreenshots {
 
     private fun startEmpty() {
         context.getSharedPreferences("language", Context.MODE_PRIVATE).edit().putString("choice", language).commit()
-        context.deleteDatabase("franxit.db")
+        // The emulator is new each run, so the app starts without products (its database is open already: not deleted).
         // No update banner while taking screenshots.
         context.getSharedPreferences("update_check", Context.MODE_PRIVATE).edit()
             .putString("checked", LocalDate.now().toString()).putInt("latest", 0).commit()
         // No battery question: it isn't asked on a new phone anyway, but never on a screenshot.
         context.getSharedPreferences("battery", Context.MODE_PRIVATE).edit().putLong("asked", System.currentTimeMillis()).commit()
-        Db(context).close()
     }
 
     /** A slow emulator can show "isn't responding" boxes and the first-start tips: click them away. */
@@ -132,7 +130,10 @@ class DemoScreenshots {
             tracked++
             if (tracked == 1) {
                 Thread.sleep(8_000) // more results and their photos
+                device.pressBack() // the keyboard down: the results in view
+                Thread.sleep(1_000)
                 shot("1-search")
+                result = device.findObjects(inTitle).firstOrNull { it.className != "android.widget.EditText" } ?: result
             }
             // Tap the result: the app tracks it and opens it. The advice and chart need a price history (the
             // comparison site's): the first product that has one gives the advice and details screenshots.
