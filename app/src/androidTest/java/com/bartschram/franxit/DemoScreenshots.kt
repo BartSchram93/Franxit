@@ -9,6 +9,13 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.bartschram.franxit.data.BuyAdvisor
+import com.bartschram.franxit.data.CustomOrder
+import com.bartschram.franxit.data.Product
+import com.bartschram.franxit.data.Repository
+import com.bartschram.franxit.data.Verdict
+import com.bartschram.franxit.ui.L10n
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.File
 import java.time.LocalDate
@@ -16,9 +23,10 @@ import java.util.regex.Pattern
 
 /**
  * Takes the screenshots for the website, with the real app doing real work: it starts empty, searches for popular
- * products like a user would, and tracks them. Every price, shop, photo and price history on the screenshots comes
- * from the live shops and services. Nothing is invented and nothing is seeded. Run by the "Site screenshots" workflow,
- * one language per run.
+ * products like a user would and tracks them; every price, shop, photo and price history comes from the live shops
+ * and services, nothing is invented. Of the products tracked, one per advice stays (Top price, Good price, Normal
+ * price, High price, No data), in that order; then the same list is shot in Dutch, French and English, switching the
+ * app's language as a user would. Run by the "Site screenshots" workflow.
  */
 class DemoScreenshots {
 
@@ -26,8 +34,9 @@ class DemoScreenshots {
     private val context: Context = instrumentation.targetContext
     private val device = UiDevice.getInstance(instrumentation)
     private val out = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    private val repo = Repository.get(context)
 
-    /** (what the user types, a pattern the right result's title must match) */
+    /** (what the user types, a pattern the right result's title must match): many, so each advice is likely among them. */
     private val products = listOf(
         "iPhone 17 256GB" to ".*iphone 17.*",
         "AirPods Pro 3" to ".*airpods pro 3.*",
@@ -36,32 +45,48 @@ class DemoScreenshots {
         "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
         "Nintendo Switch 2" to ".*switch 2.*",
         "Dyson V15 Detect" to ".*v15.*",
-        "Philips Airfryer XXL" to ".*airfryer.*",
+        "Apple Watch Series 11" to ".*watch series 11.*",
+        "Samsung Galaxy Tab S10" to ".*tab s10.*",
+        "Bose QuietComfort Ultra" to ".*quietcomfort ultra.*",
+        "Garmin Forerunner 965" to ".*forerunner 965.*",
+        "Lego Millennium Falcon 75375" to ".*75375.*",
     )
 
-    // One language per run ("ENGLISH", "DUTCH" or "FRENCH"): the app is set to it, and these are the words it shows.
-    private val language = InstrumentationRegistry.getArguments().getString("lang") ?: "DUTCH"
-    private val TRACK = mapOf("ENGLISH" to "Track a product", "DUTCH" to "Product volgen", "FRENCH" to "Suivre un produit").getValue(language)
-    private val TYPICAL = mapOf("ENGLISH" to "Typical", "DUTCH" to "Gebruikelijk", "FRENCH" to "Habituel").getValue(language)
-    /** The best advice ("Top price"): its product gives the advice screenshots, when one has it. */
-    private val TOP = mapOf("ENGLISH" to "Top price", "DUTCH" to "Topprijs", "FRENCH" to "Top prix").getValue(language)
-    private val GOT_IT = mapOf("ENGLISH" to "Got it", "DUTCH" to "Begrepen", "FRENCH" to "Compris").getValue(language)
+    /** The advices, in the order the Overview shows them. */
+    private val verdicts = listOf(Verdict.BUY_NOW, Verdict.CONSIDER_BUYING, Verdict.WAIT, Verdict.WAIT_EXPENSIVE, Verdict.INSUFFICIENT_DATA)
+
+    private val languages = listOf(L10n.Choice.DUTCH to "nl", L10n.Choice.FRENCH to "fr", L10n.Choice.ENGLISH to "en")
+
+    private fun track(choice: L10n.Choice) = mapOf(
+        L10n.Choice.ENGLISH to "Track a product", L10n.Choice.DUTCH to "Product volgen", L10n.Choice.FRENCH to "Suivre un produit",
+    ).getValue(choice)
+
+    private fun gotIt() = listOf("Got it", "Begrepen", "Compris")
+
+    private fun setLanguage(choice: L10n.Choice) = instrumentation.runOnMainSync { L10n.set(context, choice) }
 
     private fun startEmpty() {
-        context.getSharedPreferences("language", Context.MODE_PRIVATE).edit().putString("choice", language).commit()
+        setLanguage(L10n.Choice.DUTCH)
         // The emulator is new each run, so the app starts without products (its database is open already: not deleted).
-        // No update banner while taking screenshots.
+        // No update banner and no battery question on a screenshot.
         context.getSharedPreferences("update_check", Context.MODE_PRIVATE).edit()
             .putString("checked", LocalDate.now().toString()).putInt("latest", 0).commit()
-        // No battery question: it isn't asked on a new phone anyway, but never on a screenshot.
         context.getSharedPreferences("battery", Context.MODE_PRIVATE).edit().putLong("asked", System.currentTimeMillis()).commit()
+    }
+
+    private fun launch() {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        context.startActivity(intent)
+        device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 30_000)
+        clearDialogs()
     }
 
     /** A slow emulator can show "isn't responding" boxes and the first-start tips: click them away. */
     private fun clearDialogs() {
         repeat(3) {
             runCatching { if (device.hasObject(By.textContains("isn't responding"))) device.findObject(By.text("Wait"))?.click() }
-            runCatching { device.findObject(By.text(GOT_IT))?.click() }
+            gotIt().forEach { label -> runCatching { device.findObject(By.text(label))?.click() } }
             Thread.sleep(500)
         }
     }
@@ -71,7 +96,7 @@ class DemoScreenshots {
         device.waitForIdle()
         Thread.sleep(1500)
         val bmp = instrumentation.uiAutomation.takeScreenshot()
-        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, "$name.png").apply { parentFile?.mkdirs() }.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     /** Waits for [selector], clicking away "isn't responding" boxes meanwhile (the emulator is slow). */
@@ -87,7 +112,6 @@ class DemoScreenshots {
 
     /** For when a step fails: what the screen looked like. */
     private fun debug(name: String) {
-        // A file name the upload takes: letters and digits only (a pattern's ".*" isn't).
         val safe = name.replace(Regex("[^A-Za-z0-9-]+"), "_")
         runCatching { shot("debug-$safe") }
         runCatching { device.dumpWindowHierarchy(File(out, "debug-$safe.xml")) }
@@ -96,91 +120,82 @@ class DemoScreenshots {
     private fun scrollDown() =
         device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 30)
 
-    private fun scrollUp() =
-        device.swipe(device.displayWidth / 2, device.displayHeight / 4, device.displayWidth / 2, device.displayHeight * 3 / 4, 30)
-
-    /**
-     * Whether the product just opened has a price history (its advice and chart show): "Typical" under the chart, at
-     * the bottom of the page, out of view until scrolled to. Looked for while its first check runs, then back on top.
-     */
-    private fun hasHistory(): Boolean {
-        // A new product's first check, with its history from the comparison site: a few minutes on a slow emulator.
-        val end = System.currentTimeMillis() + 240_000
-        var found = false
-        while (!found && System.currentTimeMillis() < end) {
-            Thread.sleep(8_000)
-            repeat(3) { scrollDown() }
-            found = runCatching { device.hasObject(By.textContains(TYPICAL)) }.getOrDefault(false)
-            repeat(4) { scrollUp() }
-        }
-        return found
+    /** Back to the Overview: back, and if it doesn't get there, the app started again. */
+    private fun backToList(choice: L10n.Choice) {
+        repeat(3) { if (device.findObject(By.desc(track(choice))) == null) device.pressBack() }
+        if (await(By.desc(track(choice)), 20_000) == null) launch()
     }
 
-    private fun backToList() {
-        repeat(3) { if (device.findObject(By.desc(TRACK)) == null) device.pressBack() }
-        await(By.desc(TRACK), 60_000)
+    private fun products(): List<Product> = runBlocking { repo.reload(); repo.products.value }
+
+    /** Searches [query] and tracks the result whose title matches [pattern]; waits for its first check. */
+    private fun searchAndTrack(query: String, pattern: String): Boolean {
+        val choice = L10n.Choice.DUTCH
+        val plus = await(By.desc(track(choice)), 30_000) ?: run { launch(); await(By.desc(track(choice)), 30_000) }
+        if (plus == null) { debug("plus-$pattern"); return false }
+        plus.click()
+        val field = await(By.clazz("android.widget.EditText"), 30_000) ?: run { debug("field-$pattern"); backToList(choice); return false }
+        field.text = query
+        device.pressEnter()
+        val inTitle = By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE or Pattern.DOTALL))
+        val end = System.currentTimeMillis() + 120_000
+        var result: UiObject2? = null
+        while (result == null && System.currentTimeMillis() < end) {
+            result = runCatching { device.findObjects(inTitle).firstOrNull { it.className != "android.widget.EditText" } }.getOrNull()
+            if (result == null) Thread.sleep(1000)
+        }
+        if (result == null) { debug("search-$pattern"); backToList(choice); return false }
+        val before = products().size
+        result.click()
+        // Its first check done: the product checked (with the comparison site's history, when found).
+        val done = System.currentTimeMillis() + 240_000
+        while (System.currentTimeMillis() < done) {
+            val all = products()
+            if (all.size > before && all.last().lastChecked != null) break
+            Thread.sleep(3000)
+        }
+        backToList(choice)
+        return true
     }
 
     @Test
     fun takeScreenshots() {
-        out.listFiles()?.forEach { it.delete() }
+        out.deleteRecursively()
+        out.mkdirs()
         startEmpty()
+        launch()
 
-        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        context.startActivity(intent)
-        device.wait(Until.hasObject(By.pkg(context.packageName).depth(0)), 30_000)
-        clearDialogs()
+        products.forEach { (query, pattern) -> runCatching { searchAndTrack(query, pattern) } }
 
-        var tracked = 0
-        var withAdvice = false
-        var topAdvice = false
-        products.forEach { (query, word) ->
-            // Search like a user: tap +, type, press Enter, wait for the results (each shown once its page is read).
-            (await(By.desc(TRACK), 60_000) ?: run { debug("plus-$word"); error("No + button") }).click()
-            val field = await(By.clazz("android.widget.EditText"), 60_000) ?: run { debug("field-$word"); error("No search field") }
-            field.text = query
-            device.pressEnter()
-            val inTitle = By.text(Pattern.compile(word, Pattern.CASE_INSENSITIVE or Pattern.DOTALL))
-            val end = System.currentTimeMillis() + 120_000
-            var result: UiObject2? = null
-            while (result == null && System.currentTimeMillis() < end) {
-                result = runCatching { device.findObjects(inTitle).firstOrNull { it.className != "android.widget.EditText" } }.getOrNull()
-                if (result == null) Thread.sleep(1000)
-            }
-            if (result == null) {
-                // Not found: leave it out (never invent it) and go on with the next product.
-                debug("search-$word")
-                backToList()
-                return@forEach
-            }
-            tracked++
-            if (tracked == 1) {
-                Thread.sleep(8_000) // more results and their photos
-                device.pressBack() // the keyboard down: the results in view
-                Thread.sleep(1_000)
-                shot("1-search")
-                result = device.findObjects(inTitle).firstOrNull { it.className != "android.widget.EditText" } ?: result
-            }
-            // Tap the result: the app tracks it and opens it. The advice and chart need a price history (the
-            // comparison site's): the first product that has one gives the advice and details screenshots.
-            result.click()
-            val history = hasHistory()
-            // The first product with an advice, replaced by one with the best advice ("Top price") when one comes.
-            val top = history && runCatching { device.hasObject(By.text(TOP)) }.getOrDefault(false)
-            if (history && (!withAdvice || (top && !topAdvice))) {
-                withAdvice = true
-                topAdvice = top
-                shot("3-advice")
+        // One product per advice, in the advices' order; the others removed.
+        val tracked = products()
+        val advice = tracked.associateWith { BuyAdvisor.advise(it).verdict }
+        val kept = verdicts.mapNotNull { v -> tracked.firstOrNull { advice[it] == v } }
+        File(out, "advice.txt").writeText(tracked.joinToString("\n") { "${advice[it]} · ${it.displayName} · ${it.latest?.price}" })
+        runBlocking { (tracked - kept.toSet()).forEach { repo.delete(it.id) } }
+        // The Overview in that order (the app's own order: My order).
+        context.getSharedPreferences("app", Context.MODE_PRIVATE).edit()
+            .putString("sort", "CUSTOM").putString("custom_order", CustomOrder.encode(kept.map { it.id })).commit()
+        // The advice and details screenshots: the best advice that has a price history.
+        val shown = kept.firstOrNull { advice[it] != Verdict.INSUFFICIENT_DATA }
+
+        languages.forEach { (choice, code) ->
+            setLanguage(choice)
+            launch()
+            await(By.desc(track(choice)), 30_000)
+            Thread.sleep(8_000) // the photos
+            shot("$code/2-overview")
+            if (shown != null) {
+                val name = shown.displayName
+                (await(By.text(name), 20_000) ?: await(By.textContains(name.take(20)), 10_000))?.click()
+                Thread.sleep(6_000)
+                shot("$code/3-advice")
                 scrollDown()
                 scrollDown()
-                shot("4-details")
+                shot("$code/4-details")
+                backToList(choice)
             }
-            backToList()
         }
-        Thread.sleep(10_000) // the last photos are still coming in
-        shot("2-overview")
-        check(tracked >= 5) { "Only $tracked products could be tracked" }
-        check(withAdvice) { "No product with a price history for the advice" }
+        check(kept.size >= 4) { "Only ${kept.size} kinds of advice among ${tracked.size} products" }
     }
 }
