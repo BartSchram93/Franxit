@@ -40,6 +40,7 @@ android {
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         // A mark the app sends to its search service (a Cloudflare Worker); from the CI secret APP_TOKEN, empty when unset.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "APP_TOKEN", "\"${System.getenv("APP_TOKEN").orEmpty().trim()}\"")
     }
 
@@ -93,6 +94,9 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.reorderable)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext)
+    androidTestImplementation(libs.androidx.test.uiautomator)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
