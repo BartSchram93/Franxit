@@ -31,6 +31,7 @@ class DemoScreenshots {
     private val products = listOf(
         "iPhone 17 256GB" to ".*iphone 17.*",
         "AirPods Pro 3" to ".*airpods pro 3.*",
+        "PlayStation 5 Pro" to ".*playstation 5 pro.*",
         "Samsung Galaxy S25" to ".*galaxy s25.*",
         "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
         "Nintendo Switch 2" to ".*switch 2.*",
