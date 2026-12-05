@@ -315,11 +315,6 @@ const BELGIAN_SHOPS = [
   "mediamarkt.be", "coolblue.be", "bol.com", "krefel.be", "vandenborre.be", "fnac.be", "amazon.com.be", "galaxus.be",
   "alternate.be", "dreamland.be", "brico.be", "hubo.be", "decathlon.be", "zalando.be", "torfs.be",
 ];
-const MIN_BELGIAN = 5;  // fewer Belgian shops than this: the big shops are searched too
-const isBelgian = (url) => {
-  const host = retailerOf(url) || "";
-  return host.endsWith(".be") || host === "bol.com" || host.endsWith(".bol.com");
-};
 
 /** A query as the app may send it: words, not too few or too many. Null when it isn't one. */
 function cleanQuery(raw) {
@@ -413,18 +408,15 @@ async function productSearch(request, env, ctx) {
       return null;
     }
   };
+  // Always also a search among the big Belgian shops only, at the same time, its pages first: the first search alone
+  // can miss bol.com and the like (Ratchet & Clank Rift Apart PS5: seven Belgian shops, no bol.com).
+  const [found, belgian] = await Promise.all([
+    exa(search),
+    exa({ query: search.query, type: "auto", numResults: 10, userLocation: "BE", includeDomains: BELGIAN_SHOPS, contents: search.contents }),
+  ]);
   // Exa's own trouble (credits, its limits) is no user's daily limit: a plain service error.
-  let data = await exa(search);
-  if (!data) return new Response("Search service error", { status: 502 });
-  // Few Belgian shops among them: the big Belgian shops searched as well (a second search), their pages first.
-  // Belgian shops, not pages: Galaxus four times is one shop.
-  if (new Set(((data.results) || []).filter((r) => isBelgian(r.url)).map((r) => retailerOf(r.url))).size < MIN_BELGIAN) {
-    const belgian = await exa({
-      query: search.query, type: "auto", numResults: 10, userLocation: "BE", includeDomains: BELGIAN_SHOPS,
-      contents: search.contents,
-    });
-    if (belgian) data = { results: [...(belgian.results || []), ...(data.results || [])] };
-  }
+  if (!found && !belgian) return new Response("Search service error", { status: 502 });
+  const data = { results: [...((belgian && belgian.results) || []), ...((found && found.results) || [])] };
   const response = new Response(JSON.stringify({ products: exaProducts(data) }), {
     status: 200,
     headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${DAY}` },
