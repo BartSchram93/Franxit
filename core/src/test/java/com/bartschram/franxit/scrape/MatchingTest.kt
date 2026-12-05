@@ -277,6 +277,10 @@ class MatchingTest {
         assertTrue(Matching.isOtherProduct("Sony Ratchet & Clank PS4", wanted))
         assertTrue(Matching.isClearlyOther("Sony Ratchet & Clank PS4", wanted))
         assertTrue(Matching.isOtherVariant("Ratchet & Clank (PlayStation 4)", wanted))
+        // Its link, the one the app had: the PS4 game, also when the page's title doesn't say.
+        val link = "https://www.galaxus.be/nl/s1/product/sony-ratchet-clank-ps4-game-22929841?offertype=retail"
+        assertTrue(com.bartschram.franxit.data.ShopCheck.isElsewhere(link, wanted))
+        assertFalse(com.bartschram.franxit.data.ShopCheck.isElsewhere("https://www.galaxus.be/fr/s1/product/sony-ratchet-clank-rift-apart-ps5-en-jeu-video-30634104", wanted))
         assertFalse(Matching.isSameProduct("Ratchet & Clank Rift Apart PS4", wanted))
         // The same platform written otherwise, or a title that names none: fine.
         assertFalse(Matching.otherPlatform("Ratchet & Clank: Rift Apart (PlayStation 5)", wanted))
