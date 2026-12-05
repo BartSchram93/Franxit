@@ -22,8 +22,8 @@ import java.time.LocalDate
 import java.util.regex.Pattern
 
 /**
- * Takes the screenshots for the website, with the real app doing real work: it starts empty, searches for popular
- * products like a user would and tracks them; every price, shop, photo and price history comes from the live shops
+ * Takes the screenshots for the website, with the real app doing real work: it starts empty, pastes vergelijk.be links and
+ * searches for popular products like a user would, and tracks them; every price, shop, photo and price history comes from the live shops
  * and services, nothing is invented. Of the products tracked, one per advice stays (Top price, Good price, Normal
  * price, High price, No data), in that order; then the same list is shot in Dutch, French and English, switching the
  * app's language as a user would. Run by the "Site screenshots" workflow.
@@ -36,18 +36,25 @@ class DemoScreenshots {
     private val out = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
     private val repo = Repository.get(context)
 
-    /** (what the user types, a pattern the right result's title must match): many, so each advice is likely among them. */
-    private val products = listOf(
+    /**
+     * What is tracked. A vergelijk.be link (pasted, as a user would) comes with its full price history, so its advice is
+     * the same as in a user's app; a search for the rest, which usually has no history yet (the No data example).
+     * Many, so each advice is among them.
+     */
+    private val links = listOf(
         // What a user's app showed: Top price, and Normal price.
-        "Ratchet & Clank Rift Apart PS5" to ".*ratchet.*",
-        "Canon Selphy CP1500" to ".*cp1500.*",
-        // Good price, High price, and no history yet.
-        "iPhone 17 256GB" to ".*iphone 17.*",
-        "Samsung Galaxy Tab S10 Lite" to ".*tab s10.*",
-        "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
-        // In case one of those comes out otherwise.
+        "https://www.vergelijk.be/games/sony_computer_entertainment/ratchet_clank_rift_apart_playstation_5_575940733/",
+        "https://www.vergelijk.be/printer/canon/selphy_cp1500_-_zwart_661964909/",
+        // Good price, High price, or otherwise.
+        "https://www.vergelijk.be/gsm/apple/iphone_17_256gb_-_black_1150625829/",
+        "https://www.vergelijk.be/consoles/ps/ps5_pro_1007106007_779137855/",
+        "https://www.vergelijk.be/tablet_pc/samsung/galaxy_tab_s10_lite_128gb_wifi_gray_1138777595/",
+        "https://www.vergelijk.be/hoofdtelefoon/sony/draadloze_koptelefoon_met_noise_cancelling_wh-1000xm6_zwart_1098767819/",
+    )
+
+    /** (what the user types, a pattern the right result's title must match). */
+    private val searches = listOf(
         "AirPods Pro 3" to ".*airpods pro 3.*",
-        "PlayStation 5 Pro" to ".*playstation 5 pro.*",
         "Nintendo Switch 2" to ".*switch 2.*",
     )
 
@@ -127,6 +134,32 @@ class DemoScreenshots {
 
     private fun products(): List<Product> = runBlocking { repo.reload(); repo.products.value }
 
+    /** Waits until a product more than [before] is tracked and checked. */
+    private fun awaitChecked(before: Int) {
+        val done = System.currentTimeMillis() + 240_000
+        while (System.currentTimeMillis() < done) {
+            val all = products()
+            if (all.size > before && all.last().lastChecked != null) break
+            Thread.sleep(3000)
+        }
+    }
+
+    /** Pastes [link] in the search field and tracks it ("Track this link"); waits for its first check. */
+    private fun trackLink(link: String): Boolean {
+        val choice = L10n.Choice.DUTCH
+        val plus = await(By.desc(track(choice)), 30_000) ?: run { launch(); await(By.desc(track(choice)), 30_000) }
+        if (plus == null) { debug("plus-link"); return false }
+        plus.click()
+        val field = await(By.clazz("android.widget.EditText"), 30_000) ?: run { debug("field-link"); backToList(choice); return false }
+        field.text = link
+        val row = await(By.text("Deze link volgen"), 30_000) ?: run { debug("link-" + link.takeLast(30)); backToList(choice); return false }
+        val before = products().size
+        row.click()
+        awaitChecked(before)
+        backToList(choice)
+        return true
+    }
+
     /** Searches [query] and tracks the result whose title matches [pattern]; waits for its first check. */
     private fun searchAndTrack(query: String, pattern: String): Boolean {
         val choice = L10n.Choice.DUTCH
@@ -146,13 +179,7 @@ class DemoScreenshots {
         if (result == null) { debug("search-$pattern"); backToList(choice); return false }
         val before = products().size
         result.click()
-        // Its first check done: the product checked (with the comparison site's history, when found).
-        val done = System.currentTimeMillis() + 240_000
-        while (System.currentTimeMillis() < done) {
-            val all = products()
-            if (all.size > before && all.last().lastChecked != null) break
-            Thread.sleep(3000)
-        }
+        awaitChecked(before)
         backToList(choice)
         return true
     }
@@ -164,7 +191,8 @@ class DemoScreenshots {
         startEmpty()
         launch()
 
-        products.forEach { (query, pattern) -> runCatching { searchAndTrack(query, pattern) } }
+        links.forEach { runCatching { trackLink(it) } }
+        searches.forEach { (query, pattern) -> runCatching { searchAndTrack(query, pattern) } }
 
         // One product per advice, in the advices' order; the others removed.
         val tracked = products()
