@@ -38,18 +38,17 @@ class DemoScreenshots {
 
     /** (what the user types, a pattern the right result's title must match): many, so each advice is likely among them. */
     private val products = listOf(
+        // What a user's app showed: Top price, and Normal price.
+        "Ratchet & Clank Rift Apart PS5" to ".*ratchet.*",
+        "Canon Selphy CP1500" to ".*cp1500.*",
+        // Good price, High price, and no history yet.
         "iPhone 17 256GB" to ".*iphone 17.*",
+        "Samsung Galaxy Tab S10 Lite" to ".*tab s10.*",
+        "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
+        // In case one of those comes out otherwise.
         "AirPods Pro 3" to ".*airpods pro 3.*",
         "PlayStation 5 Pro" to ".*playstation 5 pro.*",
-        "Samsung Galaxy S25" to ".*galaxy s25.*",
-        "Sony WH-1000XM5" to ".*wh-?1000xm5.*",
         "Nintendo Switch 2" to ".*switch 2.*",
-        "Dyson V15 Detect" to ".*v15.*",
-        "Apple Watch Series 11" to ".*watch series 11.*",
-        "Samsung Galaxy Tab S10" to ".*tab s10.*",
-        "Bose QuietComfort Ultra" to ".*quietcomfort ultra.*",
-        "Garmin Forerunner 965" to ".*forerunner 965.*",
-        "Lego Millennium Falcon 75375" to ".*75375.*",
     )
 
     /** The advices, in the order the Overview shows them. */
