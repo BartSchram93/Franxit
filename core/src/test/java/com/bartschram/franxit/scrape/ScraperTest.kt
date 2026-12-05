@@ -31,6 +31,16 @@ class ScraperTest {
     }
 
     @Test
+    fun leavesOutUsedOffers() {
+        // Smartoys: new and used on one page; the app follows the new one.
+        val html = """<script type="application/ld+json">{"@type":"Product","name":"Ratchet & Clank Rift Apart PS5","offers":[
+            {"@type":"Offer","price":"39.99","priceCurrency":"EUR","itemCondition":"https://schema.org/NewCondition"},
+            {"@type":"Offer","price":"29.99","priceCurrency":"EUR","itemCondition":"https://schema.org/UsedCondition"},
+            {"@type":"Offer","price":"27.99","priceCurrency":"EUR","itemCondition":"RefurbishedCondition"}]}</script>"""
+        assertEquals(39.99, Scraper.parse(html).cheapest.price, 0.001)
+    }
+
+    @Test
     fun fallsBackToLowPrice() {
         val html = """<script type="application/ld+json">{"@type":"Product","name":"X",
             "offers":{"@type":"AggregateOffer","lowPrice":"12,50"}}</script>"""

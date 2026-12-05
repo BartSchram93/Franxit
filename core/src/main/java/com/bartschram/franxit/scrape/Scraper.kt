@@ -411,6 +411,9 @@ object Scraper {
                 nested.isNotEmpty() -> nested
                 // A price in pounds or another currency (Nintendo's UK store, £ 434,99) is no price in euros.
                 currency(value).let { it != null && it != "EUR" } -> emptyList()
+                // A used or refurbished one is another product than the new one the app follows (Smartoys sells
+                // Ratchet & Clank Rift Apart new at € 39,99 and used at € 29,99).
+                isSecondHand(value) -> emptyList()
                 isType(value, "AggregateOffer") ->
                     listOfNotNull(price(value.opt("lowPrice"))?.let { Offer("", it) })
                 else -> listOfNotNull(price(value.opt("price"))?.let { Offer(seller(value), it, inStock(value)) })
@@ -418,6 +421,12 @@ object Scraper {
         }
         else -> emptyList()
     }
+
+    /** Whether an offer is marked used, refurbished or damaged (schema.org's itemCondition; new or not said: no). */
+    private fun isSecondHand(offer: JSONObject): Boolean =
+        offer.optString("itemCondition").substringAfterLast('/').lowercase().let { c ->
+            listOf("used", "refurbished", "damaged").any { it in c }
+        }
 
     private fun price(value: Any?): Double? = when (value) {
         is Number -> value.toDouble()
