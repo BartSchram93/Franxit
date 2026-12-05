@@ -1,3 +1,4 @@
-• Advies in andere woorden: Topprijs, Goede prijs, Normale prijs, Hoge prijs, Geen data
-• Grafiek pas zichtbaar als er genoeg prijsgeschiedenis is
-• Telecomoperatoren (Telenet, Proximus, …) niet meer bij de winkels: hun prijzen gelden met een abonnement
+• Kopen-knop opent altijd de goedkoopste winkel bovenaan
+• Een game voor een andere console (PS4 ↔ PS5) wordt niet meer als hetzelfde product gezien
+• Tweedehands- en refurbished prijzen worden weggelaten
+• Ook de telecomwinkels van gewone winkels niet meer bij de winkels

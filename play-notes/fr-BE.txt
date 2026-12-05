@@ -1,3 +1,4 @@
-• Conseil en d'autres mots : Top prix, Bon prix, Prix normal, Prix élevé, Aucune donnée
-• Graphique affiché dès qu'il y a assez d'historique
-• Les opérateurs télécom (Telenet, Proximus, …) ne sont plus parmi les magasins : leurs prix vont avec un abonnement
+• Le bouton Acheter ouvre toujours le magasin le moins cher en haut
+• Un jeu pour une autre console (PS4 ↔ PS5) n'est plus pris pour le même produit
+• Les prix d'occasion et reconditionnés sont écartés
+• Les boutiques télécom des magasins ne sont plus parmi les magasins

@@ -1,3 +1,4 @@
-• Advice in other words: Top price, Good price, Normal price, High price, No data
-• Chart shown once there is enough price history
-• Telecom operators (Telenet, Proximus, …) no longer among the shops: their prices come with a subscription
+• Buy button always opens the cheapest shop on top
+• A game for another console (PS4 ↔ PS5) is no longer taken for the same product
+• Used and refurbished prices are left out
+• Shops' telecom stores no longer among the shops
