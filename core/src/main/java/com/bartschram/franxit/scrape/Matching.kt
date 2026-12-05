@@ -133,6 +133,8 @@ object Matching {
         // Another edition of it ("Patchwork Express", "Patchwork Doodle", an expansion) is another product at
         // another price: €20.99 at Fnac for "Patchwork" was one.
         if (otherEdition(title, wanted)) return false
+        // The same game for another console.
+        if (otherPlatform(title, wanted)) return false
         // Specs ("8GB", "256gb", "6000mah") aren't model codes: shops add them to titles, they don't make another product.
         if (have.filter { isModelCode(it) && !isSpec(it) }.any { it !in wantCompact }) return false
         // Numbers in the name must be in the title too: "TCL Smartphone 60 SE Nxtpaper 5G" isn't the
@@ -217,7 +219,7 @@ object Matching {
      * clearly another variant: another colour, or (when your name has a model code) a title without that code.
      */
     fun isOtherVariant(title: String, wanted: String): Boolean {
-        if (otherColour(title, wanted)) return true
+        if (otherColour(title, wanted) || otherPlatform(title, wanted)) return true
         val wantCodes = words(wanted.replace(SIZE, " ")).filter(::isModelCode)
         // With a model code in the name, a shop's title has to carry it too: a watch is told from its sibling by that code.
         return wantCodes.isNotEmpty() && !wantCodes.all { it in compact(title) }
@@ -234,7 +236,7 @@ object Matching {
      */
     fun isOtherProduct(title: String, wanted: String): Boolean {
         if (title.isBlank()) return false
-        if (otherTier(title, wanted) || otherSpecs(title, wanted) || otherModelCode(title, wanted)) return true
+        if (otherTier(title, wanted) || otherSpecs(title, wanted) || otherModelCode(title, wanted) || otherPlatform(title, wanted)) return true
         val want = words(wanted)
         if (want.filter(::isModelCode).any { it in compact(title) }) return false
         // Not by a "+" or an edition word: a shop's title adds a case and stylus to a tablet ("TCL NXTPAPER 14 + Flip
@@ -258,6 +260,28 @@ object Matching {
      * word: it is how Belgium names the Aqua10 Ultra Roller.)
      */
     private val TIERS = setOf("ultra", "pro", "max", "plus", "mini", "lite")
+
+    /**
+     * The game platforms a text names: PlayStation 4 or 5, Xbox One or Series, Switch or Switch 2. A game for another
+     * platform is another product (Galaxus' "Ratchet & Clank PS4" at € 20,53 for "Ratchet & Clank Rift Apart PS5").
+     */
+    private fun platforms(text: String): Set<String> {
+        val t = SHORT_NAMES.fold(text.lowercase()) { acc, (short, long) -> short.replace(acc, long) }
+        val found = mutableSetOf<String>()
+        Regex("""\bplaystation\s?([1-5])\b""").findAll(t).forEach { found += "ps" + it.groupValues[1] }
+        Regex("""\bxbox\s?(one|series|360)\b""").findAll(t).forEach { found += "xbox " + it.groupValues[1] }
+        // "Switch" alone only after "Nintendo" (a light switch is no console); "Switch 2" always.
+        Regex("""\bnintendo\s?switch(?!\s?\d)""").findAll(t).forEach { found += "switch" }
+        Regex("""\bswitch\s?2\b""").findAll(t).forEach { found += "switch2" }
+        return found
+    }
+
+    /** True when both name a game platform and none is the same: a PS4 game is not the PS5 one. */
+    fun otherPlatform(title: String, wanted: String): Boolean {
+        val t = platforms(title)
+        val w = platforms(wanted)
+        return t.isNotEmpty() && w.isNotEmpty() && t.none { it in w }
+    }
 
     /** True when one names a tier word ([TIERS]) the other doesn't have. */
     fun otherTier(title: String, wanted: String): Boolean {
@@ -308,7 +332,7 @@ object Matching {
      */
     fun isClearlyOther(title: String, wanted: String): Boolean =
         otherColour(title, wanted) || otherTier(title, wanted) || otherSpecs(title, wanted) ||
-            otherModelCode(title, wanted) || otherEdition(title, wanted)
+            otherModelCode(title, wanted) || otherEdition(title, wanted) || otherPlatform(title, wanted)
 
     fun otherSpecs(title: String, wanted: String): Boolean {
         val tg = gigabytes(title)

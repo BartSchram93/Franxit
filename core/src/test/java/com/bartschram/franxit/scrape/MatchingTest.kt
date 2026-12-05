@@ -268,4 +268,24 @@ class MatchingTest {
         // Another memory size stays another product.
         assertEquals(null, Matching.clearMatch(hits, "Google Pixel 11 Pro 512GB Zwart"))
     }
+
+    @Test
+    fun aGameForAnotherConsoleIsAnotherProduct() {
+        val wanted = "Ratchet & Clank Rift Apart PS5"
+        // Galaxus' PS4 game at € 20,53 came out as the cheapest shop for the PS5 one.
+        assertTrue(Matching.otherPlatform("Sony Ratchet & Clank PS4", wanted))
+        assertTrue(Matching.isOtherProduct("Sony Ratchet & Clank PS4", wanted))
+        assertTrue(Matching.isClearlyOther("Sony Ratchet & Clank PS4", wanted))
+        assertTrue(Matching.isOtherVariant("Ratchet & Clank (PlayStation 4)", wanted))
+        assertFalse(Matching.isSameProduct("Ratchet & Clank Rift Apart PS4", wanted))
+        // The same platform written otherwise, or a title that names none: fine.
+        assertFalse(Matching.otherPlatform("Ratchet & Clank: Rift Apart (PlayStation 5)", wanted))
+        assertFalse(Matching.otherPlatform("Ratchet & Clank Rift Apart PS4 & PS5", wanted))
+        assertFalse(Matching.otherPlatform("Ratchet & Clank Rift Apart", wanted))
+        assertFalse(Matching.otherPlatform("Sony PlayStation 5 Pro Digital Edition", "PlayStation 5 Pro"))
+        // Switch and Switch 2, Xbox One and Series.
+        assertTrue(Matching.otherPlatform("Mario Kart 8 Deluxe - Nintendo Switch", "Mario Kart World Nintendo Switch 2"))
+        assertFalse(Matching.otherPlatform("Nintendo Switch 2", "Nintendo Switch 2 console"))
+        assertTrue(Matching.otherPlatform("FIFA 23 Xbox One", "FIFA 23 Xbox Series X"))
+    }
 }
