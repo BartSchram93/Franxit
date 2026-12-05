@@ -205,6 +205,10 @@ class DemoScreenshots {
             .putString("sort", "CUSTOM").putString("custom_order", CustomOrder.encode(kept.map { it.id })).commit()
         // The advice and details screenshots: the best advice that has a price history.
         val shown = kept.firstOrNull { advice[it] != Verdict.INSUFFICIENT_DATA }
+        // First the app opened and left alone a while, so it finishes fetching prices and shops before any screenshot:
+        // every language then shows the same.
+        launch()
+        Thread.sleep(300_000)
 
         languages.forEach { (choice, code) ->
             setLanguage(choice)
