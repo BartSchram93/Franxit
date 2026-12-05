@@ -1,0 +1,8 @@
+BUY_NOW · Sony Ratchet & Clank Rift Apart · 35.99
+CONSIDER_BUYING · Canon Selphy CP1500 · 113.0
+WAIT · Apple iPhone 17 · 949.0
+WAIT_EXPENSIVE · Sony PlayStation 5 Pro Digital Edition · 1798.0
+WAIT_EXPENSIVE · Samsung Galaxy Tab S10 Lite · 374.0
+BUY_NOW · Sony WH-1000XM6 · 319.0
+CONSIDER_BUYING · Apple Airpods Pro 3 · 211.0
+INSUFFICIENT_DATA · Nintendo Switch 2 · 509.0
