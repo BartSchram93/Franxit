@@ -56,6 +56,7 @@ class DemoScreenshots {
     private val searches = listOf(
         "AirPods Pro 3" to ".*airpods pro 3.*",
         "Nintendo Switch 2" to ".*switch 2.*",
+        "Dyson V15 Detect" to ".*v15.*",
     )
 
     /** The advices, in the order the Overview shows them. */
@@ -134,6 +135,18 @@ class DemoScreenshots {
 
     private fun products(): List<Product> = runBlocking { repo.reload(); repo.products.value }
 
+    /** Waits (at most 4 minutes) until no product's check changes for 30 seconds. */
+    private fun settle() {
+        val end = System.currentTimeMillis() + 240_000
+        var last = products().map { it.lastChecked }
+        var since = System.currentTimeMillis()
+        while (System.currentTimeMillis() < end && System.currentTimeMillis() - since < 30_000) {
+            Thread.sleep(5000)
+            val now = products().map { it.lastChecked }
+            if (now != last) { last = now; since = System.currentTimeMillis() }
+        }
+    }
+
     /** Waits until a product more than [before] is tracked and checked. */
     private fun awaitChecked(before: Int) {
         val done = System.currentTimeMillis() + 240_000
@@ -197,14 +210,21 @@ class DemoScreenshots {
         // One product per advice, in the advices' order; the others removed.
         val tracked = products()
         val advice = tracked.associateWith { BuyAdvisor.advise(it).verdict }
-        val kept = verdicts.mapNotNull { v -> tracked.firstOrNull { advice[it] == v } }
-        File(out, "advice.txt").writeText(tracked.joinToString("\n") { "${advice[it]} · ${it.displayName} · ${it.latest?.price}" })
+        // Preferably one whose last check went fine: one that failed is checked again each time the app opens, so
+        // its price could differ between the languages' screenshots.
+        val kept = verdicts.mapNotNull { v ->
+            tracked.firstOrNull { advice[it] == v && it.lastError == null } ?: tracked.firstOrNull { advice[it] == v }
+        }
+        File(out, "advice.txt").writeText(tracked.joinToString("\n") { "${advice[it]} · ${it.displayName} · ${it.latest?.price} · ${it.lastError ?: "ok"}" })
         runBlocking { (tracked - kept.toSet()).forEach { repo.delete(it.id) } }
         // The Overview in that order (the app's own order: My order).
         context.getSharedPreferences("app", Context.MODE_PRIVATE).edit()
             .putString("sort", "CUSTOM").putString("custom_order", CustomOrder.encode(kept.map { it.id })).commit()
         // The advice and details screenshots: the best advice that has a price history.
         val shown = kept.firstOrNull { advice[it] != Verdict.INSUFFICIENT_DATA }
+        // The app opened once and left to finish what it checks on opening, so every language shows the same prices.
+        launch()
+        settle()
 
         languages.forEach { (choice, code) ->
             setLanguage(choice)
